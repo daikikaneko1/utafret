@@ -257,7 +257,9 @@ function fit(force=false){
         const b=m.chord.button;
         const w=pitch-2;
         b.style.cssText='left:'+(xs[i]-w/2)+'px;width:'+w+'px;height:'+height+'px';
-        b.style.fontSize=Math.max(10,Math.min(em*.83,(w-2)/Math.max(2.8,m.name.length*.66)))+'px';
+        ctx.font='700 100px Arial,sans-serif';
+        const factor=Math.max(2.25,ctx.measureText(m.name).width/100+.10);
+        b.style.fontSize=Math.max(8,Math.min(em*.83,(w-7)/factor))+'px';
         rail.append(b);
         if(!hasText)return;
         const x=xs[i],to=targets[i];
@@ -330,11 +332,11 @@ function sound(){
     return true;
   }catch{toast('この環境では音を再生できません。');return false}
 }
-function strum(f,soft=false){
+function strum(f,soft=false,capo=song.capo){
   if(!f||muted||!sound())return;
   f.forEach((n,i)=>{
     if(n<0)return;
-    const hz=440*2**((Uta.tuning[i]+n+song.capo-69)/12);
+    const hz=440*2**((Uta.tuning[i]+n+capo-69)/12);
     const start=audio.currentTime+.012+i*.016;
     const osc=audio.createOscillator(),amp=audio.createGain();
     osc.setPeriodicWave(audio.createPeriodicWave(new Float32Array(8),Float32Array.from([0,1,.48,.25,.09,.16,.06,.03])));
@@ -534,6 +536,7 @@ function openWeb(value,mode='title'){
   const title=value.trim();
   if(!title||title==='.'||title==='..'){query.focus();return}
   stop();hideResults();
+  if(!viewer.open)buildGuide(title);
   $('onlineTitle').textContent=title;
   $('ufret').href=providerURL(title,'chords');
   $('songsterr').href=providerURL(title,'tabs');
@@ -600,4 +603,50 @@ $('searchWrap').addEventListener('keydown',e=>{
   const options=[query,...results.querySelectorAll('button,a')];
   const next=options.indexOf(e.target)+(e.key==='ArrowDown'?1:-1);
   e.preventDefault();options[(next+options.length)%options.length].focus();
+});
+// The guide is independent of the external page. It reads this browser's
+// matching sheet, or a chord spelling entered by the player.
+let guideNames=[],guideMode='',guideSong=null;
+function buildGuide(title){
+  guideSong=db.songs.find(s=>fold(s.title)===fold(title));
+  const names=guideSong?Uta.rows(guideSong.text).flatMap(line=>(line.chunks||[]).map(c=>c.name)):[];
+  guideNames=[...new Set(names.filter(n=>n&&Uta.shape(n)))];
+  $('guideQuery').value='';
+  $('openSaved').hidden=!guideSong;
+  guideMode=guideNames.length?'grid':'';
+  displayGuide();
+}
+function displayGuide(){
+  $('guideBody').hidden=!guideMode;
+  for(const button of document.querySelectorAll('[data-guide]')){
+    button.setAttribute('aria-pressed',String(button.dataset.guide===guideMode));
+  }
+  if(!guideMode)return;
+  const v=$('guideQuery').value.trim().normalize('NFKC').replace(/^[a-g]/,c=>c.toUpperCase()).replace(/\/[a-g]/,c=>c.toUpperCase());
+  let shown=guideNames;
+  if(v){
+    shown=v.split(/[\s,、]+/).filter(n=>Uta.shape(n));
+    $('guideNote').textContent=shown.length?'入力したコード':'例　C　Am7　G/B';
+  }else{
+    $('guideNote').textContent=shown.length?'マイ譜面のコード（移調前）':'基本コードの早見表';
+    if(!shown.length)shown=['C','D','E','F','G','A','B','Am','Bm','Cm','Dm','Em','Fm','Gm','C7','D7','E7','F7','G7','A7','B7'];
+  }
+  const strip=$('strip');
+  strip.replaceChildren();
+  for(const n of shown){
+    const f=Uta.shape(n);
+    const button=el('button','shapeKey');
+    button.title=describe({shape:f,name:n});
+    button.setAttribute('aria-label',button.title);
+    button.append(el('b','',n));button.insertAdjacentHTML('beforeend',guideMode==='grid'?diagram(f):tab(f));
+    button.onclick=()=>{strum(f,false,0);strip.querySelector('.active')?.classList.remove('active');button.classList.add('active')};
+    strip.append(button);
+  }
+  strip.scrollLeft=0;
+}
+$('guideQuery').oninput=displayGuide;
+$('openSaved').onclick=()=>{if(guideSong){viewer.close();openSong(guideSong)}};
+document.querySelectorAll('[data-guide]').forEach(b=>b.onclick=()=>{
+  guideMode=guideMode===b.dataset.guide?'':b.dataset.guide;
+  displayGuide();
 });

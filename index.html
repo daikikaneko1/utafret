@@ -8,9 +8,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src https://ja.chordwiki.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>UtaFret｜弾き語りコード譜</title>
 <link rel="icon" href="pick.svg">
-<link rel="stylesheet" href="app.css?v=3">
-<script defer src="music.js?v=3"></script>
-<script defer src="app.js?v=3"></script>
+<link rel="stylesheet" href="app.css?v=4">
+<script defer src="music.js?v=4"></script>
+<script defer src="app.js?v=4"></script>
 </head>
 <body>
 <header><div class="wrap nav">
@@ -107,7 +107,13 @@
   </div>
   <div class="provider"><span>配信元　ChordWiki</span><a id="providerLink" target="_blank" rel="noopener noreferrer">別タブで開く <span data-i="external"></span></a></div>
   <div class="onlineSheet"><p id="busy" role="status">譜面を読み込んでいます…</p><iframe referrerpolicy="no-referrer" id="online" title="ChordWiki の譜面" allow="fullscreen"></iframe></div>
-  <div class="onlineFoot"><span>該当曲がないときは「候補一覧」へ。</span><button id="again" data-i="search">再検索</button></div>
+  <div class="onlineFoot">
+    <div class="guideTabs"><button data-guide="grid" aria-pressed="false">コード図</button><button data-guide="tab" aria-pressed="false">TAB譜</button></div>
+    <button id="openSaved" hidden>マイ譜面へ</button><button id="again" data-i="search">再検索</button></div>
+  <div id="guideBody" hidden>
+    <div class="guideTools"><span id="guideNote"></span><input id="guideQuery" aria-label="コードの押さえ方を検索" placeholder="コード名を入力" type="search" autocomplete="off" maxlength="100"></div>
+    <div id="strip"></div>
+  </div>
 </dialog>
 <dialog id="editor">
   <form id="songForm">

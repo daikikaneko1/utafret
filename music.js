@@ -224,6 +224,17 @@ const Uta = (() => {
       }
       if(end<letters.length&&wordBreak>start&&/[\p{Script=Latin}\d]/u.test(letters[end-1])&&/[\p{Script=Latin}\d]/u.test(letters[end]))end=wordBreak+1;
       if(marks[mi+limit]?.at<end && marks[mi+limit].at>start)end=marks[mi+limit].at;
+      // Prefer a chord change to leaving just the end of a phrase on its own.
+      if(end<letters.length){
+        const floor=start+Math.max(1,Math.floor((end-start)*.47));
+        let best=-1;
+        for(let j=mi;j<marks.length&&marks[j].at<=end;j++){
+          const at=marks[j].at;
+          if(at>=floor&&letters.length-at>=3)best=at;
+        }
+        if(best>start)end=best;
+        else if(letters.length-end<3&&end-start>=6&&wide.test(letters[end]))end=letters.length-3;
+      }
       const from=mi;
       while(mi<marks.length&&(marks[mi].at<end||end===letters.length))mi++;
       lines.push({start,end,marks:marks.slice(from,mi)});
