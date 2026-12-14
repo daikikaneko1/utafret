@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f4">
+<meta name="description" content="歌詞に合わせてギターの押さえ方を表示する弾き語り用コード譜エディター。TAB表示、移調、カポ、試聴、印刷に対応。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>UtaFret｜弾き語りコード譜</title>
+<link rel="icon" href="pick.svg">
+<link rel="stylesheet" href="app.css">
+<script defer src="music.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap nav">
+  <div class="brand"><img src="pick.svg" alt="">UtaFret</div>
+  <span class="divider"></span>
+  <button id="library" class="plain" data-i="library">マイ譜面<span data-i="chevron"></span></button>
+  <div class="grow"></div>
+  <span id="saved" data-i="check">端末に保存済み</span>
+  <button class="icon" id="print" aria-label="印刷・PDF保存" title="印刷・PDF保存" data-i="print"></button>
+  <button class="primary" id="create" data-i="plus">新規作成</button>
+</div></header>
+<main class="wrap">
+  <div class="summary">
+    <img class="cover" src="coast.svg" alt="">
+    <div class="info"><h1 id="title"></h1><div id="artist"></div></div>
+    <div class="actions">
+      <button id="edit" class="outline" data-i="edit">譜面を編集</button>
+      <button id="play" class="primary" data-i="play">演奏する</button>
+    </div>
+  </div>
+  <div class="layout">
+    <article class="sheet panel">
+      <div class="tools">
+        <div class="tabs" role="group" aria-label="譜面の表示">
+          <button data-mode="grid" aria-pressed="true" data-i="grid">コード図</button>
+          <button data-mode="tab" aria-pressed="false" data-i="tab">TAB譜</button>
+          <button data-mode="name" aria-pressed="false" data-i="letter">コード名</button>
+        </div>
+        <div class="grow"></div>
+        <div class="zoom stepper">
+          <button id="smaller" aria-label="縮小" data-i="minus"></button>
+          <output id="scale">100%</output>
+          <button id="larger" aria-label="拡大" data-i="plus"></button>
+        </div>
+        <span class="divider"></span>
+        <button id="focus" class="icon" aria-label="譜面を広く表示" title="譜面を広く表示" data-i="expand"></button>
+      </div>
+      <div class="printinfo"></div>
+      <div id="score" data-mode="grid"></div>
+    </article>
+    <aside>
+      <section class="panel controls">
+        <h2 data-i="settings">演奏設定</h2>
+        <div class="row"><label for="key">キー</label><div class="stepper">
+          <button data-step="shift:-1" aria-label="半音下げる" data-i="minus"></button>
+          <output id="key">±0</output>
+          <button data-step="shift:1" aria-label="半音上げる" data-i="plus"></button>
+        </div></div>
+        <div class="row"><label for="capo">カポ</label><div class="stepper">
+          <button data-step="capo:-1" aria-label="カポを下げる" data-i="minus"></button>
+          <output id="capo">なし</output>
+          <button data-step="capo:1" aria-label="カポを上げる" data-i="plus"></button>
+        </div></div>
+        <div class="row"><label for="tempo">テンポ <small>BPM</small></label><div class="stepper">
+          <button data-step="tempo:-5" aria-label="テンポを下げる" data-i="minus"></button>
+          <input id="tempo" aria-label="テンポ" type="number" inputmode="numeric" min="30" max="240" value="92">
+          <button data-step="tempo:5" aria-label="テンポを上げる" data-i="plus"></button>
+        </div></div>
+        <div class="row auto"><label for="follow">自動スクロール</label><input id="follow" type="checkbox" role="switch" checked></div>
+      </section>
+      <section class="panel detail">
+        <h2 data-i="guitar">コードの押さえ方</h2>
+        <div id="detail"></div>
+      </section>
+    </aside>
+  </div>
+</main>
+<div id="player" hidden>
+  <div class="wrap transport">
+    <button data-i="back" id="back" class="icon" aria-label="最初に戻る"></button>
+    <button data-i="pause" id="pause" class="primary" aria-label="一時停止"></button>
+    <button data-i="next" id="next" class="icon" aria-label="次のコードへ"></button>
+    <strong id="now"></strong><div id="beats"><i></i><i></i><i></i><i></i></div>
+    <div class="grow"><input type="range" id="seek" aria-label="演奏位置" min="0" max="1" value="0"></div>
+    <span id="count"></span><button id="mute" class="icon" data-i="speaker" aria-label="消音"></button>
+    <button id="stop" data-i="close" class="icon" aria-label="演奏を終了"></button>
+  </div>
+</div>
+<dialog id="editor">
+  <form id="songForm">
+    <div class="dialogHead"><h2 id="formTitle">新規作成</h2><button type="button" class="icon" data-close data-i="close" aria-label="閉じる"></button></div>
+    <div class="dialogBody">
+      <div class="fields"><label>曲名<input id="songName" type="text" maxlength="120" placeholder="無題の曲"></label>
+      <label>アーティスト<input id="songArtist" type="text" maxlength="120" placeholder="任意"></label></div>
+      <div class="editorTools"><label for="words">歌詞とコード</label><button id="import" type="button" class="plain" data-i="upload">ファイル読込</button></div>
+      <input type="file" id="file" accept=".cho,.chordpro,.txt,.chopro,text/plain" hidden>
+      <textarea id="words" maxlength="30000" required spellcheck="false" placeholder="# Aメロ&#10;[C]坂道を[G/B]下れば[Am7]潮風が[Em7]吹いた&#10;&#10;歌詞だけでも始められます"></textarea>
+      <div class="chips" id="insert"></div>
+      <p class="hint">コードを変える文字の前にカーソルを置き、上のコードをタップ。歌詞の上にコードが並ぶ2行形式も貼り付けできます。</p>
+      <div class="suggest">
+        <div><strong>歌詞だけの行に伴奏をつける</strong><p>定番のコード進行を使った練習用の提案です。</p></div>
+        <select id="style" aria-label="伴奏パターン"><option value="0">ポップス・C</option><option value="1">フォーク・G</option><option value="2">バラード・Am</option></select>
+        <button id="suggest" type="button" data-i="wand">コード提案</button>
+      </div>
+      <p class="message" id="msg" role="status"></p>
+    </div>
+    <div class="dialogFoot"><button class="plain" id="cancel" data-close type="button">キャンセル</button><button class="primary" id="submit" data-i="check">譜面を生成</button></div>
+  </form>
+</dialog>
+<dialog id="shelf">
+  <div class="dialogHead"><h2 data-i="library">マイ譜面</h2><button class="icon" data-close data-i="close" aria-label="閉じる"></button></div>
+  <div class="dialogBody"><p class="hint">譜面はこのブラウザに保存されます。ほかの端末へ移すときは曲ごとに書き出してください。</p><div id="songs"></div></div>
+  <div class="dialogFoot"><button id="load" data-i="upload" class="outline">ファイル読込</button><button id="newSong" data-i="plus" class="primary">新規作成</button></div>
+</dialog>
+<dialog id="lightbox">
+  <div class="dialogHead"><h2>コードの押さえ方</h2><button data-close class="icon" data-i="close" aria-label="閉じる"></button></div>
+  <div class="dialogBody" id="big"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
