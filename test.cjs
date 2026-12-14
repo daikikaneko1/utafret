@@ -15,6 +15,7 @@ function check(c){
 for(const c in u.open)check(c);
 for(const note of u.sharp)for(const ext of basic) check(note+ext);
 assert.deepEqual(u.shape('G/B'),[-1,2,0,0,0,3]);
+assert.equal(u.barre(u.shape('D')),null);
 assert.deepEqual(u.barre(u.shape('F')),{left:0,right:5,fret:1});
 assert.deepEqual(u.shape('D♭m7'),u.shape('C#m7'));
 assert.equal(u.transpose('D/F#',-2),'C/E');

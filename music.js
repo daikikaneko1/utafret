@@ -54,6 +54,8 @@ const Uta = (() => {
   function barre(f) {
     const low=Math.min(...f.filter(x=>x>0));
     const left=f.indexOf(low),right=f.lastIndexOf(low);
+    // Open D, D7 and similar shapes normally use separate fingers.
+    if(right-left>1 && f.filter(x=>x>0).length<=3) return null;
     return left>=0 && right>left && f.slice(left,right+1).every(x=>x>=low) ?
       {left,right,fret:low}:null;
   }
