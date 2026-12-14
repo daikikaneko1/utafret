@@ -27,3 +27,26 @@ assert.equal(u.suggest('[Em]風の中\n朝の空に'),'[Em]風の中\n[C]朝の�
 assert.equal(u.suggest('朝が 来る 道の 上'),'[C]朝が [G]来る [Am]道の [Em]上');
 assert.equal(u.shape('invalid'),null);
 console.log('Chord shapes, bass notes, barre, transposition and parsing passed');
+const flow=u.flow(u.rows('[C]空　 [G]に[Am7]浮かぶ [Dm]雲')[0].chunks);
+assert.equal(flow.letters.join(''),'空に浮かぶ雲');
+assert.deepEqual(flow.marks.map(m=>m.at),[0,1,2,5]);
+const lyric=u.flow(u.rows('[C]Hello [G]world  [Am]青い　海')[0].chunks);
+assert.equal(lyric.letters.join(''),'Hello world青い海');
+assert.deepEqual(lyric.marks.map(m=>m.at),[0,6,11]);
+for(const source of ['[C]空[G]に[Am7]浮かぶ[Dm]雲','[F][G][Am][C]','[D]朝[A]の[Bm]風[G][C]','夏[G]の[D]雲[Am]と[C]空','[C]A song [D]in the [F]rain']){
+ const f=u.flow(u.rows(source)[0].chunks);
+ for(let size=1;size<=28;size++){
+   const lines=u.wrapFlow(f,()=>1,size,3);
+   assert.deepEqual(lines.flatMap(l=>l.marks),f.marks);
+   assert.equal(lines.map(l=>f.letters.slice(l.start,l.end).join('')).join(''),f.letters.join(''));
+   for(const l of lines)assert(l.end-l.start<=size);
+ }
+}
+for(let w=200;w<1440;w+=11){
+ for(let n=1;n<=10;n++){
+   const pitch=Math.min(68,w/n),xs=u.distribute(Array.from({length:n},(_,i)=>Math.min(w,i*32+10)),pitch,w);
+   assert(xs[0]>=pitch/2-1e-6&&xs.at(-1)<=w-pitch/2+1e-6);
+   for(let i=1;i<n;i++)assert(xs[i]-xs[i-1]>=pitch-1e-6);
+ }
+}
+console.log('Continuous lyrics, language spacing, wrapping and collision checks passed');

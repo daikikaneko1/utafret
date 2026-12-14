@@ -183,6 +183,70 @@ const Uta = (() => {
       return groups.map((g,i)=>'['+seq[i]+']'+g).join(words.length>1?' ':'');
     }).join('\n');
   }
-  return {parse,shape,barre,transpose,tuning,types,rows,normalize,suggest,open,mod,sharp};
+  // Resolve chord anchors before wrapping. Only lyric widths take part in
+  // typesetting. For Japanese remove layout spaces; retain Latin word breaks.
+  const wide=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々ー、。！？「」]/u;
+  const segmenter=globalThis.Intl?.Segmenter?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;
+  function flow(chunks){
+    const letters=[], marks=[];
+    let pending=false,afterSpace=[];
+    for(const {name,words} of chunks){
+      if(name){
+        const m={at:letters.length,name};
+        marks.push(m);
+        afterSpace.push(m);
+      }
+      const units=segmenter?segmenter.segment(words):[...words];
+      for(const unit of units){
+        const ch=unit.segment??unit;
+        if(/\s/u.test(ch)){pending=true;continue}
+        if(pending&&letters.length&&!wide.test(letters.at(-1))&&!wide.test(ch)){
+          letters.push(' ');
+          for(const marker of afterSpace)marker.at=letters.length;
+        }
+        pending=false;afterSpace=[];
+        letters.push(ch);
+      }
+    }
+    return {letters,marks};
+  }
+  function wrapFlow({letters,marks},measure,width,limit){
+    const lines=[];
+    let start=0,mi=0;
+    while(start<letters.length){
+      let end=start,w=0,wordBreak=-1;
+      while(end<letters.length){
+        const size=measure(letters[end]);
+        if(w+size>width && end>start)break;
+        w+=size;
+        if(letters[end]===' ')wordBreak=end;
+        end++;
+      }
+      if(end<letters.length&&wordBreak>start&&/[\p{Script=Latin}\d]/u.test(letters[end-1])&&/[\p{Script=Latin}\d]/u.test(letters[end]))end=wordBreak+1;
+      if(marks[mi+limit]?.at<end && marks[mi+limit].at>start)end=marks[mi+limit].at;
+      const from=mi;
+      while(mi<marks.length&&(marks[mi].at<end||end===letters.length))mi++;
+      lines.push({start,end,marks:marks.slice(from,mi)});
+      start=end;
+    }
+    if(!letters.length)lines.push({start:0,end:0,marks});
+    return lines;
+  }
+  // Least-squares placement with minimum distance. Pool adjacent violations
+  // in a coordinate system with the diagram widths subtracted.
+  function distribute(points,pitch,width){
+    const clusters=[];
+    points.forEach((x,i)=>{
+      clusters.push({sum:x-i*pitch,n:1});
+      while(clusters.length>1){
+        const a=clusters.at(-2),b=clusters.at(-1);
+        if(a.sum/a.n<=b.sum/b.n)break;
+        a.n+=b.n;a.sum+=b.sum;clusters.pop();
+      }
+    });
+    const hi=width-(points.length-.5)*pitch;
+    return clusters.flatMap(g=>Array(g.n).fill(Math.max(pitch/2,Math.min(hi,g.sum/g.n)))).map((v,i)=>v+i*pitch);
+  }
+  return {flow,wrapFlow,distribute,parse,shape,barre,transpose,tuning,types,rows,normalize,suggest,open,mod,sharp};
 })();
 if(typeof module!=='undefined')module.exports=Uta;

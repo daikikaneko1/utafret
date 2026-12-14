@@ -5,18 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f7f4">
 <meta name="description" content="歌詞に合わせてギターの押さえ方を表示する弾き語り用コード譜エディター。TAB表示、移調、カポ、試聴、印刷に対応。">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src https://ja.chordwiki.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>UtaFret｜弾き語りコード譜</title>
 <link rel="icon" href="pick.svg">
-<link rel="stylesheet" href="app.css?v=2">
-<script defer src="music.js?v=2"></script>
-<script defer src="app.js?v=2"></script>
+<link rel="stylesheet" href="app.css?v=3">
+<script defer src="music.js?v=3"></script>
+<script defer src="app.js?v=3"></script>
 </head>
 <body>
 <header><div class="wrap nav">
   <div class="brand"><img src="pick.svg" alt="">UtaFret</div>
   <span class="divider"></span>
   <button id="library" class="plain" data-i="library">マイ譜面<span data-i="chevron"></span></button>
+  <div class="searchWrap" id="searchWrap">
+    <form id="lookup" role="search">
+      <span data-i="search"></span>
+      <input type="search" id="query" placeholder="曲名で譜面を検索" aria-label="曲名で譜面を検索" aria-controls="results" aria-expanded="false" required maxlength="120" enterkeyhint="search" autocomplete="off">
+      <button type="submit" class="lookupGo">検索</button>
+    </form>
+    <div id="results" hidden></div>
+  </div>
   <div class="grow"></div>
   <span id="saved" data-i="check">端末に保存済み</span>
   <button class="icon" id="print" aria-label="印刷・PDF保存" title="印刷・PDF保存" data-i="print"></button>
@@ -89,6 +97,18 @@
     <button id="stop" data-i="close" class="icon" aria-label="演奏を終了"></button>
   </div>
 </div>
+<dialog id="viewer" aria-labelledby="onlineTitle">
+  <div class="dialogHead"><h2 id="onlineTitle"></h2><button class="icon" data-close data-i="close" aria-label="ネット譜面を閉じる"></button></div>
+  <div class="sources">
+    <button id="byTitle" aria-pressed="true">曲名で開く</button>
+    <button id="matches" aria-pressed="false">候補一覧</button>
+    <a id="ufret" target="_blank" rel="noopener noreferrer">U-FRET <span data-i="external"></span></a>
+    <a id="songsterr" target="_blank" rel="noopener noreferrer">TAB検索 <span data-i="external"></span></a>
+  </div>
+  <div class="provider"><span>配信元　ChordWiki</span><a id="providerLink" target="_blank" rel="noopener noreferrer">別タブで開く <span data-i="external"></span></a></div>
+  <div class="onlineSheet"><p id="busy" role="status">譜面を読み込んでいます…</p><iframe referrerpolicy="no-referrer" id="online" title="ChordWiki の譜面" allow="fullscreen"></iframe></div>
+  <div class="onlineFoot"><span>該当曲がないときは「候補一覧」へ。</span><button id="again" data-i="search">再検索</button></div>
+</dialog>
 <dialog id="editor">
   <form id="songForm">
     <div class="dialogHead"><h2 id="formTitle">新規作成</h2><button type="button" class="icon" data-close data-i="close" aria-label="閉じる"></button></div>

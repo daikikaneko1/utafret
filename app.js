@@ -7,6 +7,8 @@ const el=(tag,cls,txt)=>{
   return node;
 };
 const paths={
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+ external:'M13 4h7v7M20 4 10 14m9 0v6H4V5h6',
  library:'M4 4v16m5-16v16m5-15 5 15M4 8h5m-5 9h5',
  chevron:'m6 9 6 6 6-6',plus:'M12 5v14M5 12h14',minus:'M5 12h14',check:'m5 12 4 4L19 6',
  print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
@@ -140,11 +142,13 @@ function showDetail(box){
   box.append(legend);
 }
 function select(i,scroll=false){
+  list[index]?.syllable?.classList.remove('current');
   list[index]?.button.classList.remove('selected');
   list[index]?.button.removeAttribute('aria-current');
   index=Math.max(0,Math.min(i,list.length-1));
   const m=list[index];
   if(m){
+    m.syllable?.classList.add('current');
     m.button.classList.add('selected');m.button.setAttribute('aria-current','true');
     if(scroll && db.follow){
       const r=m.button.getBoundingClientRect();
@@ -175,36 +179,107 @@ function chordButton(name){
   list.push(m);
   return button;
 }
-// Keep regular phrases on a common beat grid. If text or a diagram is wider,
-// flex wrapping moves the whole chord and its words to the next line.
-function fit(){
+const measure=el('canvas');
+let prevLayout='';
+function fit(force=false){
   if(!entries.length)return;
   const score=$('score'),style=getComputedStyle(score),em=parseFloat(style.fontSize);
-  const width=score.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  const ctx=measure.getContext('2d');
+  const width=Math.floor(score.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
+  if(width<60)return;
+  const signature=[width,em,db.mode].join(':');
+  if(force!==true&&prevLayout===signature)return;
+  prevLayout=signature;
+  const ctx=measure.getContext('2d'),sizes=new Map();
   ctx.font='500 '+em+'px '+style.fontFamily;
-  const small=matchMedia('(max-width:600px)').matches;
-  const spacing=small ? .01 : .04;
-  entries.forEach(({row,chunks})=>{
-    const count=chunks.length;
-    const canFit=db.mode!=='name'&&count>1&&count<=8&&chunks.every(c=>{
-      const lyric=ctx.measureText(c.words.trimEnd()).width+em*(c.words.trimEnd().length*spacing+.2);
-      const diagramWidth=(db.mode==='tab'?4:3.65)+(small ? .5 : .85);
-      const needed=Math.max(lyric,em*Math.max(diagramWidth,c.name.length*.68+1));
-      return !!c.name && needed*count<=width;
-    });
-    const compact=chunks.filter(c=>c.name).length<4;
-    row.classList.toggle('compact',compact);
-    row.classList.toggle('uniform',canFit&&!compact);
-    row.style.setProperty('--col',100/count+'%');
-  });
+  const glyph=c=>{
+    if(!sizes.has(c))sizes.set(c,ctx.measureText(c).width);
+    return sizes.get(c);
+  };
+  const names=db.mode==='name', tabMode=db.mode==='tab';
+  const minPitch=names?Math.max(33,1.5*em):Math.max(45,(tabMode?2.55:2.15)*em);
+  const cap=Math.min(width,em*(names?2.35:tabMode?3.65:3.35));
+  const maxCount=Math.max(1,Math.floor(width/minPitch));
+  const inset=Math.min(.78*em,Math.max(0,(width-14*em)*.25));
+  const all=[];
+  for(const {row,flow} of entries){
+    const part=document.createDocumentFragment();
+    for(const {start,end,marks} of Uta.wrapFlow(flow,glyph,width-inset-2,maxCount)){
+      const block=el('div','phrase');
+      const body=el('div','lyric');
+      body.style.paddingLeft=inset+'px';
+      const points=[];
+      let pos=start;
+      for(let i=0;i<marks.length;i++){
+        const m=marks[i];
+        if(m.at>pos)body.append(flow.letters.slice(pos,m.at).join(''));
+        const to=marks[i+1]?.at??end;
+        const span=el('span','syllable',flow.letters.slice(m.at,to).join(''));
+        span.classList.toggle('current',m.chord===list[index]);
+        m.chord.syllable=span;
+        body.append(span);pos=to;
+        points.push({span,m});
+      }
+      if(pos<end)body.append(flow.letters.slice(pos,end).join(''));
+      if(points.length){
+        const rack=el('div','rack');
+        block.append(rack);
+        all.push({points,rack,body,hasText:end>start});
+      }
+      if(end>start)block.append(body);
+      part.append(block);
+    }
+    row.replaceChildren(part);
+  }
+  // Measure only after the full text is in the DOM. The chord buttons never
+  // push characters apart, even when the chord changes on every syllable.
+  for(const item of all){
+    const {points,hasText,body}=item;
+    const base=body.getBoundingClientRect().left;
+    for(const {span,m} of points){
+      const rect=span.getBoundingClientRect();
+      const x=rect.left-base+Math.min(glyph(m.first||'あ'),rect.width)/2;
+      m.x=hasText?Math.max(2,Math.min(width-2,x)):0;
+    }
+  }
+  for(const {points,rack,hasText} of all){
+    for(let offset=0;offset<points.length;offset+=maxCount){
+      const slice=points.slice(offset,offset+maxCount);
+      const n=slice.length;
+      const targets=slice.map(({m},i)=>hasText?m.x:(i+.5)*Math.min(cap,width/n));
+      const average=n<2?cap:(targets.at(-1)-targets[0]+em*1.2)/(n-1);
+      const pitch=Math.min(width/n,cap,Math.max(minPitch,average));
+      const xs=Uta.distribute(targets,pitch,width);
+      const rail=el('div','rail');
+      const height=names?Math.max(24,em*1.08):Math.round(pitch*1.27+5);
+      const gap=hasText?(names?9:Math.round(em*.72)):0;
+      rail.style.height=height+gap+'px';
+      slice.forEach(({m},i)=>{
+        const b=m.chord.button;
+        const w=pitch-2;
+        b.style.cssText='left:'+(xs[i]-w/2)+'px;width:'+w+'px;height:'+height+'px';
+        b.style.fontSize=Math.max(10,Math.min(em*.83,(w-2)/Math.max(2.8,m.name.length*.66)))+'px';
+        rail.append(b);
+        if(!hasText)return;
+        const x=xs[i],to=targets[i];
+        const ns='http://www.w3.org/2000/svg';
+        const connector=document.createElementNS(ns,'svg');
+        connector.classList.add('guideLine');
+        connector.setAttribute('aria-hidden','true');
+        const left=Math.min(x,to)-3,sw=Math.abs(x-to)+6;
+        connector.style.cssText='top:'+height+'px;left:'+left+'px;width:'+sw+'px;height:'+gap+'px';
+        connector.innerHTML='<path d="M'+(x-left)+' 0 L'+(to-left)+' '+(gap-3)+'" stroke="currentColor" stroke-width="1.15"/><circle cx="'+(to-left)+'" cy="'+(gap-3)+'" r="2.05" fill="currentColor"/>';
+        rail.append(connector);
+      });
+      rack.append(rail);
+    }
+  }
 }
-const measure=el('canvas');
-new ResizeObserver(fit).observe($('score'));
+new ResizeObserver(()=>fit()).observe($('score'));
+document.fonts?.ready.then(()=>fit(true));
 function render(){
   $('title').textContent=song.title;$('artist').textContent=song.artist||'弾き語り譜';
   document.title=song.title+' | UtaFret';
-  settings();list=[];entries=[];
+  settings();list=[];entries=[];prevLayout='';
   const score=$('score');
   score.replaceChildren();score.dataset.mode=db.mode;
   score.style.setProperty('--unit',db.scale/100);
@@ -215,14 +290,11 @@ function render(){
     if(line.space){fragment.append(el('div','gap'));continue}
     const row=el('div','line');
     const chunks=line.chunks.map(c=>({words:c.words,name:Uta.transpose(c.name,song.shift-song.capo)}));
-    entries.push({row,chunks});
-    const hasLyrics=chunks.some(c=>c.words.trim());
-    for(const {name,words} of chunks){
-      const group=el('div',name?'chunk':'chunk pickup');
-      if(name)group.append(chordButton(name));
-      if(hasLyrics)group.append(el('span','lyric',words));
-      row.append(group);
+    const flow=Uta.flow(chunks);
+    for(const m of flow.marks){
+      chordButton(m.name);m.chord=list.at(-1);m.first=flow.letters[m.at];
     }
+    entries.push({row,flow});
     fragment.append(row);
   }
   score.append(fragment);
@@ -441,3 +513,91 @@ function shelf(){
 }
 $('library').onclick=shelf;
 render();save();
+
+// Search only navigates a provider page on an explicit action. A cross-origin
+// viewer cannot read, persist or print the provider's lyrics.
+const query=$('query'),results=$('results'),viewer=$('viewer');
+const fold=s=>s.normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/\s/g,'');
+const providerURL=(title,source)=>{
+  const term=encodeURIComponent(title.trim());
+  switch(source){
+    case 'chords':return 'https://www.ufret.jp/search.php?key='+term;
+    case 'tabs':return 'https://www.songsterr.com/?inst=guitar&pattern='+term;
+    case 'results':return 'https://ja.chordwiki.org/search.html?q='+term;
+    default:return 'https://ja.chordwiki.org/wiki/'+term;
+  }
+};
+function hideResults(){
+  results.hidden=true;query.setAttribute('aria-expanded','false');
+}
+function openWeb(value,mode='title'){
+  const title=value.trim();
+  if(!title||title==='.'||title==='..'){query.focus();return}
+  stop();hideResults();
+  $('onlineTitle').textContent=title;
+  $('ufret').href=providerURL(title,'chords');
+  $('songsterr').href=providerURL(title,'tabs');
+  $('byTitle').setAttribute('aria-pressed',mode==='title');
+  $('matches').setAttribute('aria-pressed',mode==='results');
+  const url=providerURL(title,mode);
+  $('providerLink').href=url;
+  $('busy').hidden=false;
+  $('online').onload=()=>{$('busy').hidden=true};
+  $('online').src=url;
+  if(!viewer.open)viewer.showModal();
+}
+$('byTitle').onclick=()=>openWeb($('onlineTitle').textContent);
+$('matches').onclick=()=>openWeb($('onlineTitle').textContent,'results');
+let searchAgain=false;
+viewer.addEventListener('close',()=>{
+  $('online').removeAttribute('src');
+  if(searchAgain){searchAgain=false;query.focus();query.select();searchOptions()}
+  else{query.blur();hideResults()}
+});
+$('again').onclick=()=>{searchAgain=true;viewer.close()};
+function searchOptions(){
+  const value=query.value.trim();
+  const terms=value.split(/\s+/).map(fold);
+  const local=db.songs.filter(s=>{
+    const songText=fold(s.title+' '+s.artist);
+    return terms.every(t=>songText.includes(t));
+  }).sort((a,b)=>Number(fold(b.title)===fold(value))-Number(fold(a.title)===fold(value)));
+  results.replaceChildren();
+  function option(text,sub,action,symbol){
+    const node=el(typeof action==='string'?'a':'button','result');
+    const inner=el('span','resultText',text);
+    if(sub)inner.append(el('small','',sub));
+    node.innerHTML=icon(symbol);
+    node.append(inner);
+    if(node.tagName==='A'){node.href=action;node.rel='noreferrer noopener';node.target='_blank'}
+    else{node.type='button';node.onclick=action}
+    results.append(node);
+  }
+  if(value){
+    option('「'+value+'」のコード譜を開く','ChordWiki で曲名を指定',()=>openWeb(value),'search');
+    option('同名曲・アーティストから探す','ChordWiki の検索結果',()=>openWeb(value,'results'),'library');
+    option('通常版・初心者版を探す','U-FRET',providerURL(value,'chords'),'external');
+    option('ギターTAB譜を探す','Songsterr',providerURL(value,'tabs'),'external');
+  }else{
+    results.append(el('p','resultHeader','曲名を入れて検索すると配信元の譜面を開きます。'));
+  }
+  if(local.length){
+    results.append(el('p','resultHeader','マイ譜面　'+local.length+'曲'));
+    for(const s of local){
+      option(s.title,s.artist,()=>{query.value='';hideResults();openSong(s)},'guitar');
+    }
+  }
+  results.hidden=false;query.setAttribute('aria-expanded','true');
+}
+query.onfocus=query.oninput=query.onclick=searchOptions;
+$('lookup').onsubmit=e=>{e.preventDefault();openWeb(query.value)};
+document.addEventListener('pointerdown',e=>{if(!$('searchWrap').contains(e.target))hideResults()});
+document.addEventListener('focusin',e=>{if(!$('searchWrap').contains(e.target))hideResults()});
+$('searchWrap').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();hideResults();query.blur();return}
+  if(e.isComposing||!['ArrowDown','ArrowUp'].includes(e.key))return;
+  if(results.hidden)searchOptions();
+  const options=[query,...results.querySelectorAll('button,a')];
+  const next=options.indexOf(e.target)+(e.key==='ArrowDown'?1:-1);
+  e.preventDefault();options[(next+options.length)%options.length].focus();
+});
