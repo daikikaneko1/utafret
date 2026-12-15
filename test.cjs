@@ -69,3 +69,25 @@ assert.deepEqual(catalog.rank('',[]),[]);
 assert.equal(catalog.rank('',[stored])[0].song,stored);
 assert.equal(catalog.rank('トリオ',[],[{title:'新曲',artist:'トリオ'}])[0].song.title,'新曲');
 console.log('Song suggestions, artist disambiguation, kana, saved sheets and metadata checks passed');
+
+assert.equal(catalog.exercise({title:'夏色',artist:'ユズ'}).capo,3);
+assert.equal(catalog.exercise({title:'夏色',artist:'別の歌手'}),undefined);
+let exercises=0;
+for(const a of ['ゆず','あいみょん','スピッツ','Ed Sheeran','Oasis','The Beatles']){
+  for(const entry of catalog.rank(a,[])){
+    const drill=catalog.exercise(entry.song);
+    if(!drill)continue;
+    exercises++;
+    for(const name of drill.names){
+      const sounding=u.transpose(name,drill.capo);
+      assert.ok(u.shape(name),name);
+      assert.deepEqual(u.shape(u.transpose(sounding,-drill.capo)),u.shape(name));
+    }
+  }
+}
+assert.equal(exercises,9);
+console.log('Artist-specific exercises and capo positions passed');
+
+const choices=catalog.rank('夏色',[],[{title:'夏色',artist:'別の歌手'}]);
+assert.equal(choices.find(x=>x.song.artist==='ゆず').byArtist,false);
+assert.equal(choices.find(x=>x.song.artist==='別の歌手').byArtist,true);

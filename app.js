@@ -479,7 +479,7 @@ $('songForm').onsubmit=e=>{
   const artist=($('songArtist').value.trim()||input.artist||'').slice(0,120);
   const {tempo,shift,capo}=imported||(editing?song:input);
   const s={id:editing?song.id:crypto.randomUUID(),title,artist,text,tempo,capo,shift};
-  if(editing&&song.web)s.web=true;
+  if(editing&&song.web){s.web=true;s.byArtist=!!song.byArtist&&Catalog.key(s)===Catalog.key(song)}
   if(editing)db.songs[db.songs.indexOf(song)]=s;else db.songs.unshift(s);
   $('editor').close();openSong(s);
   const bad=[...new Set(list.filter(c=>!c.shape&&c.name!=='N.C.').map(c=>c.name))];
@@ -646,7 +646,7 @@ function chooseTrack(item){
   headerList.close();pickerList.close();
   query.value='';query.blur();
   if(existing){openSong(existing);return}
-  const fresh={id:crypto.randomUUID(),title:s.title,artist:s.artist,text:'',tempo:92,capo:0,shift:0,web:true};
+  const fresh={id:crypto.randomUUID(),title:s.title,artist:s.artist,text:'',tempo:92,capo:0,shift:0,web:true,byArtist:!!item.byArtist};
   db.songs.unshift(fresh);
   openSong(fresh);
   if($('saved').textContent!=='未保存')toast('「'+fresh.title+'」をマイ譜面に追加しました');
@@ -686,7 +686,9 @@ function songMenu(input,box,header){
       entry.type='button';entry.tabIndex=-1;entry.id=box.id+'-'+i;
       entry.setAttribute('role','option');entry.setAttribute('aria-selected','false');
       const info=el('span','resultText',s.title);
-      info.append(el('small','',s.artist||'アーティスト未設定'));
+      const singer=el('small','',s.artist||'アーティスト未設定');
+      if(!stored&&Catalog.exercise(s))singer.append(el('span','drillTag','練習譜あり'));
+      info.append(singer);
       const note=el('span','trackIcon');
       note.innerHTML=icon(stored?'library':'note');
       entry.append(note,info,el('span','rowAction',stored?'開く':'＋ 作成'));
@@ -746,8 +748,9 @@ function songMenu(input,box,header){
     }else if(e.key==='Enter'){
       e.preventDefault();
       if(items[selection])chooseTrack(items[selection]);
-      else if(!header&&input.value.trim()&&items.length)chooseTrack(items[0]);
+      else if(!header&&input.value.trim()&&items.length===1)chooseTrack(items[0]);
       else if(header&&input.value.trim()){close();openWeb(input.value)}
+      else if(items.length)highlight(0,true);
       else if(box.hidden)update();
     }
   };
@@ -760,10 +763,20 @@ $('lookup').onsubmit=e=>{e.preventDefault();openWeb(query.value)};
 document.addEventListener('pointerdown',e=>{if(!$('searchWrap').contains(e.target))headerList.close()});
 document.addEventListener('focusin',e=>{if(!$('searchWrap').contains(e.target))headerList.close()});
 $('picker').onclose=pickerList.close;
+function sizePicker(){
+  if(!$('picker').open||!window.visualViewport)return;
+  const view=window.visualViewport;
+  const small=view.height<window.innerHeight-100;
+  $('picker').classList.toggle('keyboard',small);
+  $('picker').style.setProperty('--available',Math.max(240,view.height-16)+'px');
+  $('picker').style.setProperty('--visibleTop',(view.offsetTop+8)+'px');
+}
+window.visualViewport?.addEventListener('resize',sizePicker);
+window.visualViewport?.addEventListener('scroll',sizePicker);
 function startTrack(){
   stop();$('shelf').close();headerList.close();
   $('pickInput').value=query.value.trim();
-  $('picker').showModal();$('pickInput').focus();$('pickInput').select();
+  $('picker').showModal();sizePicker();$('pickInput').focus();$('pickInput').select();
 }
 $('create').onclick=$('newSong').onclick=startTrack;
 $('manual').onclick=()=>{
@@ -776,6 +789,41 @@ $('fromFile').onclick=()=>{$('picker').close();$('load').click()};
 // A saved web sheet displays the source in place. The player can add their
 // own chord sequence, which is kept distinct from the online reference.
 let onlineMode=false;
+// Keep fingerings available without reading the third-party frame. Only a
+// title + artist match gets a drill. Other songs show an explicit chord chart.
+const commonChords=['C','G','Am','F','D','Em','A','E','Bm','Dm','G7','Am7'];
+let stripMode='grid';
+function makeStrip(){
+  const drill=Catalog.exercise(song),strip=$('chartStrip');
+  const notes=drill?.names||commonChords;
+  $('chartTitle').textContent=drill?'コード練習'+(drill.capo?'・カポ'+drill.capo:''):'コード早見表';
+  $('useDrill').hidden=!drill||!!song.text;
+  $('stripGrid').setAttribute('aria-pressed',stripMode==='grid');
+  $('stripTab').setAttribute('aria-pressed',stripMode==='tab');
+  strip.replaceChildren();
+  for(const name of notes){
+    const f=Uta.shape(name),b=el('button','shapeKey');
+    b.append(el('b','',name));
+    b.setAttribute('aria-label',name+'　6弦から '+f.map(n=>n<0?'ミュート':n).join('、')+'　試聴');
+    b.insertAdjacentHTML('beforeend',stripMode==='tab'?tab(f):diagram(f));
+    b.onclick=()=>strum(f,false,drill?.capo||0);
+    strip.append(b);
+  }
+  strip.scrollLeft=0;
+}
+$('stripGrid').onclick=()=>{stripMode='grid';makeStrip()};
+$('stripTab').onclick=()=>{stripMode='tab';makeStrip()};
+$('useDrill').onclick=()=>{
+  const drill=Catalog.exercise(song);
+  if(!drill||song.text)return;
+  // Store sounding pitch like other native sheets. The renderer and player
+  // then apply the capo exactly once.
+  song.capo=drill.capo;song.shift=0;
+  song.text='# コード練習（簡易版）\n'+drill.names.map((n,i)=>
+    (i&&i%4===0?'\n':'')+'['+Uta.transpose(n,drill.capo)+']').join('');
+  db.mode=stripMode;
+  chooseView(false);save();window.scrollTo(0,0);
+};
 function loadLinked(artistMode){
   const full=song.title+' '+song.artist;
   const href=artistMode?providerURL(full,'results'):providerURL(song.title,'title');
@@ -799,7 +847,8 @@ function chooseView(linked){
     document.body.classList.remove('wide');
     label($('focus'),'expand','','譜面を広く表示');
     $('chords').value='';$('chordMsg').textContent='';
-    loadLinked(false);drawArrangement();
+    stripMode=db.mode==='tab'?'tab':'grid';
+    makeStrip();loadLinked(!!song.byArtist);drawArrangement();
   }else{
     $('songSource').removeAttribute('src');
     render();
@@ -809,11 +858,13 @@ $('sourceSwitch').onclick=()=>chooseView(!onlineMode);
 function drawArrangement(){
   const box=$('arranged');
   box.replaceChildren();
+  $('useDrill').hidden=!Catalog.exercise(song)||!!song.text;
   const notes=Uta.rows(song.text).flatMap(l=>l.chunks||[]).filter(m=>m.name);
-  for(const {name} of notes.slice(-24)){
+  for(const note of notes.slice(-24)){
+    const name=Uta.transpose(note.name,song.shift-song.capo);
     const f=Uta.shape(name),b=el('button','shapeKey');
     b.append(el('b','',name));
-    if(f){b.insertAdjacentHTML('beforeend',tab(f));b.onclick=()=>strum(f,false,0)}
+    if(f){b.insertAdjacentHTML('beforeend',tab(f));b.onclick=()=>strum(f)}
     else b.disabled=true;
     box.append(b);
   }
@@ -833,14 +884,14 @@ function addChords(raw){
   }
   song.added??=[];
   for(const n of codes){
-    const token=(song.text&&song.added.length%4===0?'\n':'')+'['+n+']';
+    const token=(song.text&&song.added.length%4===0?'\n':'')+'['+Uta.transpose(n,song.capo-song.shift)+']';
     song.text+=token;song.added.push(token);
   }
   $('chordMsg').textContent='';$('chords').value='';
-  strum(Uta.shape(codes.at(-1)),false,0);drawArrangement();save();
+  strum(Uta.shape(codes.at(-1)));drawArrangement();save();
 }
 $('addForm').onsubmit=e=>{e.preventDefault();addChords($('chords').value)};
-for(const name of ['C','G','Am','F','D','Em','A','E','Bm','Dm','G7','Am7']){
+for(const name of commonChords){
   const b=el('button','',name);b.onclick=()=>addChords(name);$('quickKeys').append(b);
 }
 $('undoLast').onclick=()=>{

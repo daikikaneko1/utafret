@@ -345,3 +345,34 @@ textarea{font:16px/1.75 ui-monospace,"SF Mono",Menlo,monospace;resize:vertical;m
  .pickHint{font-size:11px;padding-top:4px}
 }
 @media print{#linked{display:none}}
+
+.drillTag{display:inline-block;font-size:10px;font-weight:600;line-height:1.5;margin-left:8px;padding:1px 6px;border-radius:5px;color:var(--dark);background:var(--soft);vertical-align:1px}
+#picker.keyboard{inset:var(--visibleTop) 0 auto;margin:0 auto;height:min(608px,var(--available))}
+#picker.keyboard .dialogHead{padding:4px 15px}
+#picker.keyboard .pickBody{padding:8px 15px}
+#picker.keyboard .pickBody label{position:absolute;clip-path:inset(50%)}
+#picker.keyboard .pickFoot{padding:2px}
+#picker.keyboard .pickHint{font-size:11px;padding-top:5px}
+#picker.keyboard .songResult{padding-top:6px;padding-bottom:6px}
+.chordRail{padding:14px 20px 6px;border-bottom:1px solid var(--edge)}
+.railTools,.railModes,#chartStrip,.railNote{display:flex;align-items:center}
+.railTools,.railNote{justify-content:space-between}
+.railTools h2{font-size:15px}
+.railModes{gap:3px;background:#f1f4f2;border-radius:9px;padding:3px}
+.railModes button{padding:0 12px;min-height:30px;font-size:12px;color:var(--muted);border-radius:7px}
+.railModes button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #14282120;color:var(--green)}
+#chartStrip{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-top:8px;gap:8px}
+#chartStrip .shapeKey{min-width:80px}
+#chartStrip .shapeKey svg{width:69px;height:75px}
+.railNote{font-size:12px;color:var(--muted);min-height:28px}
+.railNote button{font-size:13px;color:var(--green)}
+@media(max-width:600px){
+ .chordRail{padding:9px 12px 4px}
+ .railModes button{padding:0 9px}
+ .railTools h2{font-size:13px}
+ #chartStrip{gap:2px;scroll-snap-type:x proximity}
+ #chartStrip .shapeKey{min-width:max(64px,24%);scroll-snap-align:start}
+ #chartStrip .shapeKey svg{width:56px;height:62px}
+ .railNote{min-height:24px;font-size:11px}
+ .railNote button{font-size:12px;min-height:32px}
+}

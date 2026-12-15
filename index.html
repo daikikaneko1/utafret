@@ -8,10 +8,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src 'self' https://ja.chordwiki.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>UtaFret｜弾き語りコード譜</title>
 <link rel="icon" href="pick.svg">
-<link rel="stylesheet" href="app.css?v=5">
-<script defer src="music.js?v=5"></script>
-<script defer src="catalog.js?v=5"></script>
-<script defer src="app.js?v=5"></script>
+<link rel="stylesheet" href="app.css?v=6">
+<script defer src="music.js?v=6"></script>
+<script defer src="catalog.js?v=6"></script>
+<script defer src="app.js?v=6"></script>
 </head>
 <body>
 <header><div class="wrap nav">
@@ -43,6 +43,20 @@
   </div>
   <div id="linked" class="layout" hidden>
     <article class="panel linkArticle">
+      <div class="chordRail">
+        <div class="railTools">
+          <h2 id="chartTitle">コード早見表</h2>
+          <div class="railModes" role="group" aria-label="押さえ方の表示">
+            <button id="stripGrid" aria-pressed="true">コード図</button>
+            <button id="stripTab" aria-pressed="false">TAB譜</button>
+          </div>
+        </div>
+        <div id="chartStrip"></div>
+        <div class="railNote">
+          <span>タップで試聴</span>
+          <button id="useDrill" class="plain" hidden>この進行で練習する</button>
+        </div>
+      </div>
       <div class="linkTools">
         <button id="exactTitle" aria-pressed="true">コード譜</button>
         <button id="withArtist" aria-pressed="false">歌手で絞る</button>
@@ -156,10 +170,10 @@
     <label for="pickInput">曲名または歌手名</label>
     <div class="pickField">
       <span data-i="search"></span>
-      <input type="search" id="pickInput" placeholder="曲名を入力" maxlength="120" autocomplete="off" enterkeyhint="search" autofocus>
+      <input type="search" id="pickInput" aria-describedby="pickHint" placeholder="曲名を入力" maxlength="120" autocomplete="off" enterkeyhint="search" autofocus>
     </div>
     <div id="pickResults" class="suggestions" hidden></div>
-    <p class="pickHint" id="pickHint">候補を選ぶとマイ譜面に追加し、配信元のコード譜を開きます。曲名の検索には iTunes を利用します。</p>
+    <p class="pickHint" id="pickHint">選ぶとマイ譜面に追加します。曲名は iTunes で検索します。配信元に譜面がない曲もあります。</p>
   </div>
   <div class="pickFoot">
     <button id="manual" class="plain" data-i="edit">手入力で作る</button>

@@ -48,6 +48,27 @@ const Catalog=(()=>{
     ['Oasis','Wonderwall',"Don't Look Back in Anger"],['The Beatles','Let It Be','Yesterday','Hey Jude','Blackbird'],
     ['Ed Sheeran','Perfect','Shape of You','Photograph'],['Eric Clapton','Tears in Heaven','Wonderful Tonight']
   ].flatMap(([artist,...songs])=>songs.map(title=>({title,artist})));
+  // Short chord-change drills. A drill is distinct from the full arrangement,
+  // and is never assigned to a different artist just because the title matches.
+  const practice=new Map([
+    ['ゆず','夏色','C F Am G',3],
+    ['ゆず','栄光の架橋','C G Am Em F G C C',4],
+    ['スピッツ','チェリー','C G Am Em F C F G',0],
+    ['スピッツ','空も飛べるはず','C G Am Am C G Am Am',0],
+    ['あいみょん','マリーゴールド','C G Am G F C F G',2],
+    ['The Beatles','Let It Be','C G Am F C G F C',0],
+    ['Oasis','Wonderwall','Em7 G Dsus4 A7sus4',2],
+    ['Ed Sheeran','Perfect','G Em C D',1],
+    ['Ed Sheeran','Shape of You','Am Dm F G',4]
+  ].map(([artist,title,chords,capo])=>[key({artist,title}),{names:chords.split(' '),capo}]));
+  const exercise=s=>practice.get(key(s));
+  // Prefer artist-qualified results when a plain title is likely to point
+  // to another performance, especially for covers and shared titles.
+  function needsArtist(s,rows=[]){
+    const title=normalize(s.title);
+    const first=index.find(v=>normalize(v.title)===title)||rows.find(v=>normalize(v.title)===title);
+    return !!first&&key(first)!==key(s);
+  }
   function clean(value){
     return typeof value==='string'?value.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,120):'';
   }
@@ -68,7 +89,7 @@ const Catalog=(()=>{
       const priority=title===q||q===title+artist||q===artist+title?0:
         title.startsWith(q)?10:artist===q?15:title.includes(q)?20:matches?25:40;
       const noise=/カラオケ|オルゴール|うたっちゃ王|karaoke|カバー|歌っちゃ王|instrumental|トリビュート|カヴァー/i.test(s.title+s.artist);
-      const score=priority+(source==='saved'?-4:source==='net'?0:1)+(noise?45:0);
+      const score=priority+(source==='saved'?-4:source==='index'?-1:0)+(noise?45:0);
       candidates.set(k,{song:s,source,score});
     }
     saved.forEach(s=>add(s,'saved'));
@@ -76,8 +97,11 @@ const Catalog=(()=>{
       remote.forEach(s=>add(s,'net'));
       index.forEach(s=>add(s,'index'));
     }
-    return [...candidates.values()].sort((a,b)=>a.score-b.score);
+    return [...candidates.values()].sort((a,b)=>a.score-b.score).map(entry=>{
+      if(entry.source!=='saved')entry.byArtist=needsArtist(entry.song,remote);
+      return entry;
+    });
   }
-  return {key,normalize,tracks,rank};
+  return {key,normalize,tracks,rank,exercise};
 })();
 if(typeof module!=='undefined')module.exports=Catalog;
