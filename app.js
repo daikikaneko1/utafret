@@ -7,6 +7,7 @@ const el=(tag,cls,txt)=>{
   return node;
 };
 const paths={
+ note:'M9 18V6l12-3v12M9 18a3 3 0 1 1-3-3h3M21 15a3 3 0 1 1-3-3h3M9 10l12-3',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
  external:'M13 4h7v7M20 4 10 14m9 0v6H4V5h6',
  library:'M4 4v16m5-16v16m5-15 5 15M4 8h5m-5 9h5',
@@ -279,8 +280,6 @@ function fit(force=false){
 new ResizeObserver(()=>fit()).observe($('score'));
 document.fonts?.ready.then(()=>fit(true));
 function render(){
-  $('title').textContent=song.title;$('artist').textContent=song.artist||'弾き語り譜';
-  document.title=song.title+' | UtaFret';
   settings();list=[];entries=[];prevLayout='';
   const score=$('score');
   score.replaceChildren();score.dataset.mode=db.mode;
@@ -375,7 +374,7 @@ function stop(){
   $('player').hidden=true;pause();beat=0;
 }
 function toggle(){
-  if(!list.length)return;
+  if(onlineMode||!list.length)return;
   if(playing){pause();return}
   sound();playing=true;$('player').hidden=false;
   showPlayer();select(index,true);pulse();
@@ -409,7 +408,6 @@ function editor(edit){
   if(edit){words.focus();words.setSelectionRange(0,0);words.scrollTop=0}
 }
 $('edit').onclick=()=>editor(true);
-$('create').onclick=$('newSong').onclick=()=>editor(false);
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 words.oninput=()=>{words.setCustomValidity('');resetSuggestion()};
 for(const name of ['C','G','Am','F','Em','Dm','D','A','E','Bm','G7','その他']){
@@ -464,7 +462,7 @@ $('file').onchange=async e=>{
   }catch{$('msg').textContent='UTF-8のテキスト形式で、3万文字以内の譜面を選んでください。'}
 };
 function openSong(s){
-  stop();song=s;index=0;render();save();
+  stop();song=s;index=0;present();save();
   window.scrollTo({top:0,behavior:'instant'});
 }
 $('songForm').onsubmit=e=>{
@@ -481,6 +479,7 @@ $('songForm').onsubmit=e=>{
   const artist=($('songArtist').value.trim()||input.artist||'').slice(0,120);
   const {tempo,shift,capo}=imported||(editing?song:input);
   const s={id:editing?song.id:crypto.randomUUID(),title,artist,text,tempo,capo,shift};
+  if(editing&&song.web)s.web=true;
   if(editing)db.songs[db.songs.indexOf(song)]=s;else db.songs.unshift(s);
   $('editor').close();openSong(s);
   const bad=[...new Set(list.filter(c=>!c.shape&&c.name!=='N.C.').map(c=>c.name))];
@@ -509,17 +508,16 @@ function shelf(){
       if(song===s)openSong(db.songs[0]);else save();
       shelf();
     };
-    item.append(open,exp,del);$('songs').append(item);
+    exp.hidden=!s.text;item.append(open,exp,del);$('songs').append(item);
   });
   if(!$('shelf').open)$('shelf').showModal();
 }
 $('library').onclick=shelf;
-render();save();
 
 // Search only navigates a provider page on an explicit action. A cross-origin
 // viewer cannot read, persist or print the provider's lyrics.
 const query=$('query'),results=$('results'),viewer=$('viewer');
-const fold=s=>s.normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/\s/g,'');
+const fold=Catalog.normalize;
 const providerURL=(title,source)=>{
   const term=encodeURIComponent(title.trim());
   switch(source){
@@ -529,9 +527,6 @@ const providerURL=(title,source)=>{
     default:return 'https://ja.chordwiki.org/wiki/'+term;
   }
 };
-function hideResults(){
-  results.hidden=true;query.setAttribute('aria-expanded','false');
-}
 function openWeb(value,mode='title'){
   const title=value.trim();
   if(!title||title==='.'||title==='..'){query.focus();return}
@@ -554,61 +549,16 @@ $('matches').onclick=()=>openWeb($('onlineTitle').textContent,'results');
 let searchAgain=false;
 viewer.addEventListener('close',()=>{
   $('online').removeAttribute('src');
-  if(searchAgain){searchAgain=false;query.focus();query.select();searchOptions()}
+  if(searchAgain){searchAgain=false;query.focus();query.select();headerList.update()}
   else{query.blur();hideResults()}
 });
 $('again').onclick=()=>{searchAgain=true;viewer.close()};
-function searchOptions(){
-  const value=query.value.trim();
-  const terms=value.split(/\s+/).map(fold);
-  const local=db.songs.filter(s=>{
-    const songText=fold(s.title+' '+s.artist);
-    return terms.every(t=>songText.includes(t));
-  }).sort((a,b)=>Number(fold(b.title)===fold(value))-Number(fold(a.title)===fold(value)));
-  results.replaceChildren();
-  function option(text,sub,action,symbol){
-    const node=el(typeof action==='string'?'a':'button','result');
-    const inner=el('span','resultText',text);
-    if(sub)inner.append(el('small','',sub));
-    node.innerHTML=icon(symbol);
-    node.append(inner);
-    if(node.tagName==='A'){node.href=action;node.rel='noreferrer noopener';node.target='_blank'}
-    else{node.type='button';node.onclick=action}
-    results.append(node);
-  }
-  if(value){
-    option('「'+value+'」のコード譜を開く','ChordWiki で曲名を指定',()=>openWeb(value),'search');
-    option('同名曲・アーティストから探す','ChordWiki の検索結果',()=>openWeb(value,'results'),'library');
-    option('通常版・初心者版を探す','U-FRET',providerURL(value,'chords'),'external');
-    option('ギターTAB譜を探す','Songsterr',providerURL(value,'tabs'),'external');
-  }else{
-    results.append(el('p','resultHeader','曲名を入れて検索すると配信元の譜面を開きます。'));
-  }
-  if(local.length){
-    results.append(el('p','resultHeader','マイ譜面　'+local.length+'曲'));
-    for(const s of local){
-      option(s.title,s.artist,()=>{query.value='';hideResults();openSong(s)},'guitar');
-    }
-  }
-  results.hidden=false;query.setAttribute('aria-expanded','true');
-}
-query.onfocus=query.oninput=query.onclick=searchOptions;
-$('lookup').onsubmit=e=>{e.preventDefault();openWeb(query.value)};
-document.addEventListener('pointerdown',e=>{if(!$('searchWrap').contains(e.target))hideResults()});
-document.addEventListener('focusin',e=>{if(!$('searchWrap').contains(e.target))hideResults()});
-$('searchWrap').addEventListener('keydown',e=>{
-  if(e.key==='Escape'){e.preventDefault();hideResults();query.blur();return}
-  if(e.isComposing||!['ArrowDown','ArrowUp'].includes(e.key))return;
-  if(results.hidden)searchOptions();
-  const options=[query,...results.querySelectorAll('button,a')];
-  const next=options.indexOf(e.target)+(e.key==='ArrowDown'?1:-1);
-  e.preventDefault();options[(next+options.length)%options.length].focus();
-});
 // The guide is independent of the external page. It reads this browser's
 // matching sheet, or a chord spelling entered by the player.
 let guideNames=[],guideMode='',guideSong=null;
 function buildGuide(title){
-  guideSong=db.songs.find(s=>fold(s.title)===fold(title));
+  const matches=db.songs.filter(s=>fold(s.title)===fold(title));
+  guideSong=matches.length===1?matches[0]:null;
   const names=guideSong?Uta.rows(guideSong.text).flatMap(line=>(line.chunks||[]).map(c=>c.name)):[];
   guideNames=[...new Set(names.filter(n=>n&&Uta.shape(n)))];
   $('guideQuery').value='';
@@ -650,3 +600,260 @@ document.querySelectorAll('[data-guide]').forEach(b=>b.onclick=()=>{
   guideMode=guideMode===b.dataset.guide?'':b.dataset.guide;
   displayGuide();
 });
+
+// Search the Japanese music catalogue from an isolated, short-lived frame.
+// Only explicit searches use it. Editor text and local files are never sent.
+const cache=new Map(),recentRequests=[];
+function lookupTracks(term,signal){
+  const key=Catalog.normalize(term);
+  if(cache.has(key))return Promise.resolve(cache.get(key));
+  const now=Date.now();
+  while(recentRequests[0]<now-60000)recentRequests.shift();
+  if(recentRequests.length>=18)return Promise.reject(Error('limit'));
+  recentRequests.push(now);
+  return new Promise((resolve,reject)=>{
+    const frame=el('iframe');
+    frame.hidden=true;
+    frame.title='楽曲候補を検索';
+    frame.sandbox='allow-scripts';frame.referrerPolicy='no-referrer';
+    let timeout;
+    const cancel=()=>finish(null);
+    function finish(rows){
+      clearTimeout(timeout);
+      window.removeEventListener('message',message);
+      signal.removeEventListener('abort',cancel);
+      frame.remove();
+      if(!rows){reject(Error('unavailable'));return}
+      if(cache.size>=60)cache.delete(cache.keys().next().value);
+      cache.set(key,rows);resolve(rows);
+    }
+    function message(e){
+      if(e.source!==frame.contentWindow||e.origin!=='null')return;
+      if(e.data?.type==='tracks')finish(Catalog.tracks(e.data.items));
+      else if(e.data?.type==='error')cancel();
+    }
+    timeout=setTimeout(cancel,8500);
+    signal.addEventListener('abort',cancel,{once:true});
+    window.addEventListener('message',message);
+    frame.src='./search-frame.html#'+new URLSearchParams({q:term});
+    document.body.append(frame);
+  });
+}
+function chooseTrack(item){
+  const s=item.song;
+  const existing=db.songs.find(track=>track===s)||db.songs.find(track=>Catalog.key(track)===Catalog.key(s));
+  $('picker').close();
+  headerList.close();pickerList.close();
+  query.value='';query.blur();
+  if(existing){openSong(existing);return}
+  const fresh={id:crypto.randomUUID(),title:s.title,artist:s.artist,text:'',tempo:92,capo:0,shift:0,web:true};
+  db.songs.unshift(fresh);
+  openSong(fresh);
+  if($('saved').textContent!=='未保存')toast('「'+fresh.title+'」をマイ譜面に追加しました');
+}
+function songMenu(input,box,header){
+  let timer,controller,selection=-1,items=[],composing=false;
+  input.setAttribute('role','combobox');
+  input.setAttribute('aria-expanded','false');
+  input.setAttribute('aria-autocomplete','list');
+  input.setAttribute('aria-controls',box.id);
+  box.setAttribute('role','listbox');
+  box.setAttribute('aria-label','曲名と歌手の候補');
+  function close(){
+    clearTimeout(timer);controller?.abort();
+    box.hidden=true;input.setAttribute('aria-expanded','false');
+    input.removeAttribute('aria-activedescendant');
+    selection=-1;items=[];
+  }
+  function highlight(i,scroll){
+    if(!items.length)return;
+    selection=(i+items.length)%items.length;
+    const nodes=box.querySelectorAll('[role=option]');
+    nodes.forEach((n,j)=>n.setAttribute('aria-selected',j===selection));
+    const current=nodes[selection];
+    input.setAttribute('aria-activedescendant',current.id);
+    if(scroll)current.scrollIntoView({block:'nearest'});
+  }
+  function paint(term,remote,state){
+    const before=items[selection];
+    items=Catalog.rank(term,db.songs,remote).slice(0,term?20:5);
+    selection=-1;input.removeAttribute('aria-activedescendant');
+    const fragment=document.createDocumentFragment();
+    if(items.length)fragment.append(el('div','resultHeader',term?'曲名 / 歌手名':'マイ譜面'));
+    items.forEach((item,i)=>{
+      const s=item.song,stored=item.source==='saved';
+      const entry=el('button','result songResult');
+      entry.type='button';entry.tabIndex=-1;entry.id=box.id+'-'+i;
+      entry.setAttribute('role','option');entry.setAttribute('aria-selected','false');
+      const info=el('span','resultText',s.title);
+      info.append(el('small','',s.artist||'アーティスト未設定'));
+      const note=el('span','trackIcon');
+      note.innerHTML=icon(stored?'library':'note');
+      entry.append(note,info,el('span','rowAction',stored?'開く':'＋ 作成'));
+      entry.onmousedown=e=>e.preventDefault();
+      entry.onclick=()=>chooseTrack(item);
+      fragment.append(entry);
+    });
+    let hint='';
+    if(state==='loading')hint='曲を検索中…';
+    else if(state==='error')hint='ネット検索に接続できません。保存曲と内蔵の候補から選べます。';
+    else if(state==='limit')hint='検索が混み合っています。少し待ってからお試しください。';
+    else if(term&&!items.length)hint='該当する曲がありません。歌手名や別の表記もお試しください。';
+    if(hint){
+      const msg=el('p','resultHeader',hint);msg.setAttribute('role','status');fragment.append(msg);
+    }
+    if(header&&term){
+      const row=el('button','result directSearch','「'+term+'」をChordWikiで検索');
+      row.type='button';row.onclick=()=>{close();openWeb(term,'results')};
+      row.onmousedown=e=>e.preventDefault();fragment.append(row);
+    }
+    box.replaceChildren(fragment);
+    box.hidden=false;input.setAttribute('aria-expanded','true');
+    if(before){
+      const i=items.findIndex(x=>Catalog.key(x.song)===Catalog.key(before.song));
+      if(i>=0)highlight(i,false);
+    }
+  }
+  function update(){
+    close();
+    const term=input.value.trim();
+    box.scrollTop=0;
+    if(!term){paint('',[],'');return}
+    const memo=cache.get(Catalog.normalize(term));
+    if(memo){paint(term,memo,'done');return}
+    paint(term,[],'loading');
+    controller=new AbortController();
+    const signal=controller.signal;
+    timer=setTimeout(async()=>{
+      try{
+        const rows=await lookupTracks(term,signal);
+        if(!signal.aborted)paint(term,rows,'done');
+      }catch(err){if(!signal.aborted)paint(term,[],err.message==='limit'?'limit':'error')}
+    },420);
+  }
+  input.oncompositionstart=()=>{composing=true;close()};
+  input.oncompositionend=()=>{composing=false;update()};
+  input.oninput=e=>{if(!composing&&!e.isComposing)update()};
+  input.onfocus=()=>{if(box.hidden)update()};
+  input.onclick=()=>{if(box.hidden&&!composing)update()};
+  input.onkeydown=e=>{
+    if(composing||e.isComposing||e.keyCode===229)return;
+    if(e.key==='Escape'&&!box.hidden){e.preventDefault();e.stopPropagation();close();return}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      if(box.hidden)update();
+      highlight(e.key==='ArrowDown'?selection+1:selection<0?items.length-1:selection-1,true);
+    }else if(e.key==='Enter'){
+      e.preventDefault();
+      if(items[selection])chooseTrack(items[selection]);
+      else if(!header&&input.value.trim()&&items.length)chooseTrack(items[0]);
+      else if(header&&input.value.trim()){close();openWeb(input.value)}
+      else if(box.hidden)update();
+    }
+  };
+  return {close,update};
+}
+const headerList=songMenu(query,results,true);
+const pickerList=songMenu($('pickInput'),$('pickResults'),false);
+function hideResults(){headerList.close()}
+$('lookup').onsubmit=e=>{e.preventDefault();openWeb(query.value)};
+document.addEventListener('pointerdown',e=>{if(!$('searchWrap').contains(e.target))headerList.close()});
+document.addEventListener('focusin',e=>{if(!$('searchWrap').contains(e.target))headerList.close()});
+$('picker').onclose=pickerList.close;
+function startTrack(){
+  stop();$('shelf').close();headerList.close();
+  $('pickInput').value=query.value.trim();
+  $('picker').showModal();$('pickInput').focus();$('pickInput').select();
+}
+$('create').onclick=$('newSong').onclick=startTrack;
+$('manual').onclick=()=>{
+  const title=$('pickInput').value.trim();
+  $('picker').close();editor(false);$('songName').value=title;
+  if(title)words.focus();else $('songName').focus();
+};
+$('fromFile').onclick=()=>{$('picker').close();$('load').click()};
+
+// A saved web sheet displays the source in place. The player can add their
+// own chord sequence, which is kept distinct from the online reference.
+let onlineMode=false;
+function loadLinked(artistMode){
+  const full=song.title+' '+song.artist;
+  const href=artistMode?providerURL(full,'results'):providerURL(song.title,'title');
+  $('exactTitle').setAttribute('aria-pressed',!artistMode);
+  $('withArtist').setAttribute('aria-pressed',artistMode);
+  $('openProvider').href=href;
+  $('moreChords').href=providerURL(full,'chords');
+  $('moreTabs').href=providerURL(full,'tabs');
+  if($('songSource').src!==href)$('songSource').src=href;
+}
+$('exactTitle').onclick=()=>loadLinked(false);
+$('withArtist').onclick=()=>loadLinked(true);
+function chooseView(linked){
+  stop();onlineMode=!!linked;
+  $('native').hidden=onlineMode;$('linked').hidden=!onlineMode;
+  $('play').hidden=onlineMode;$('print').hidden=onlineMode;
+  $('sourceSwitch').hidden=!song.web||!song.text;
+  label($('sourceSwitch'),onlineMode?'tab':'library',onlineMode?'自分のTAB譜':'ネット譜');
+  if(onlineMode){
+    list=[];entries=[];index=0;
+    document.body.classList.remove('wide');
+    label($('focus'),'expand','','譜面を広く表示');
+    $('chords').value='';$('chordMsg').textContent='';
+    loadLinked(false);drawArrangement();
+  }else{
+    $('songSource').removeAttribute('src');
+    render();
+  }
+}
+$('sourceSwitch').onclick=()=>chooseView(!onlineMode);
+function drawArrangement(){
+  const box=$('arranged');
+  box.replaceChildren();
+  const notes=Uta.rows(song.text).flatMap(l=>l.chunks||[]).filter(m=>m.name);
+  for(const {name} of notes.slice(-24)){
+    const f=Uta.shape(name),b=el('button','shapeKey');
+    b.append(el('b','',name));
+    if(f){b.insertAdjacentHTML('beforeend',tab(f));b.onclick=()=>strum(f,false,0)}
+    else b.disabled=true;
+    box.append(b);
+  }
+  box.hidden=!notes.length;box.scrollLeft=box.scrollWidth;
+  $('undoLast').disabled=!song.added?.length;
+  $('seeOwn').disabled=!song.text;
+  $('sourceSwitch').hidden=!song.text;
+}
+function addChords(raw){
+  const codes=raw.trim().normalize('NFKC').split(/[、,\s|]+/).filter(Boolean)
+    .map(n=>n.replace(/^[a-g]/,c=>c.toUpperCase()).replace(/\/[a-g]/,c=>c.toUpperCase()));
+  if(!codes.length||!codes.every(n=>Uta.shape(n))){
+    $('chordMsg').textContent='コード名を確認してください。例　F G Am7';return
+  }
+  if(song.text.length>29500||Uta.rows(song.text).flatMap(l=>l.chunks||[]).length+codes.length>1000){
+    $('chordMsg').textContent='これ以上追加できません。新しい譜面を作ってください。';return
+  }
+  song.added??=[];
+  for(const n of codes){
+    const token=(song.text&&song.added.length%4===0?'\n':'')+'['+n+']';
+    song.text+=token;song.added.push(token);
+  }
+  $('chordMsg').textContent='';$('chords').value='';
+  strum(Uta.shape(codes.at(-1)),false,0);drawArrangement();save();
+}
+$('addForm').onsubmit=e=>{e.preventDefault();addChords($('chords').value)};
+for(const name of ['C','G','Am','F','D','Em','A','E','Bm','Dm','G7','Am7']){
+  const b=el('button','',name);b.onclick=()=>addChords(name);$('quickKeys').append(b);
+}
+$('undoLast').onclick=()=>{
+  const token=song.added?.at(-1);
+  if(!token||!song.text.endsWith(token))return;
+  song.text=song.text.slice(0,-token.length);song.added.pop();drawArrangement();save();
+};
+$('seeOwn').onclick=()=>{
+  db.mode='tab';chooseView(false);save();window.scrollTo(0,0);
+};
+function present(){
+  $('title').textContent=song.title;$('artist').textContent=song.artist||'弾き語り譜';
+  document.title=song.title+' | UtaFret';
+  chooseView(song.web&&!song.text);
+}
+present();save();

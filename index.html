@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f7f4">
 <meta name="description" content="歌詞に合わせてギターの押さえ方を表示する弾き語り用コード譜エディター。TAB表示、移調、カポ、試聴、印刷に対応。">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src https://ja.chordwiki.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src 'self' https://ja.chordwiki.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>UtaFret｜弾き語りコード譜</title>
 <link rel="icon" href="pick.svg">
-<link rel="stylesheet" href="app.css?v=4">
-<script defer src="music.js?v=4"></script>
-<script defer src="app.js?v=4"></script>
+<link rel="stylesheet" href="app.css?v=5">
+<script defer src="music.js?v=5"></script>
+<script defer src="catalog.js?v=5"></script>
+<script defer src="app.js?v=5"></script>
 </head>
 <body>
 <header><div class="wrap nav">
@@ -23,7 +24,7 @@
       <input type="search" id="query" placeholder="曲名で譜面を検索" aria-label="曲名で譜面を検索" aria-controls="results" aria-expanded="false" required maxlength="120" enterkeyhint="search" autocomplete="off">
       <button type="submit" class="lookupGo">検索</button>
     </form>
-    <div id="results" hidden></div>
+    <div id="results" class="suggestions" hidden></div>
   </div>
   <div class="grow"></div>
   <span id="saved" data-i="check">端末に保存済み</span>
@@ -35,11 +36,43 @@
     <img class="cover" src="coast.svg" alt="">
     <div class="info"><h1 id="title"></h1><div id="artist"></div></div>
     <div class="actions">
+      <button class="outline" id="sourceSwitch" data-i="library" hidden>ネット譜</button>
       <button id="edit" class="outline" data-i="edit">譜面を編集</button>
       <button id="play" class="primary" data-i="play">演奏する</button>
     </div>
   </div>
-  <div class="layout">
+  <div id="linked" class="layout" hidden>
+    <article class="panel linkArticle">
+      <div class="linkTools">
+        <button id="exactTitle" aria-pressed="true">コード譜</button>
+        <button id="withArtist" aria-pressed="false">歌手で絞る</button>
+        <div class="grow"></div>
+        <a id="openProvider" target="_blank" rel="noopener noreferrer">ChordWiki <span data-i="external"></span></a>
+      </div>
+      <iframe id="songSource" title="配信元のコード譜" referrerpolicy="no-referrer"></iframe>
+      <div class="otherSources">
+        <span>別の譜面を探す</span>
+        <a id="moreChords" target="_blank" rel="noopener noreferrer">U-FRET <span data-i="external"></span></a>
+        <a id="moreTabs" target="_blank" rel="noopener noreferrer">Songsterr <span data-i="external"></span></a>
+      </div>
+    </article>
+    <section class="panel personal">
+      <h2 data-i="tab">自分のTAB譜</h2>
+      <div id="arranged"></div>
+      <div class="pickChords" id="quickKeys"></div>
+      <form id="addForm">
+        <input id="chords" type="text" placeholder="例　C G/B Am7 F" maxlength="150" aria-label="コードを追加" autocomplete="off">
+        <button type="submit" class="primary">追加</button>
+      </form>
+      <div id="chordMsg" role="status"></div>
+      <p class="hint">譜面を見ながらコードを押すと、順番に6弦TABが作れます。配信元に曲が見つからない場合は「歌手で絞る」をお試しください。</p>
+      <div class="quickFoot">
+        <button id="undoLast" class="plain">1つ戻す</button>
+        <button id="seeOwn" class="outline">TAB譜を開く</button>
+      </div>
+    </section>
+  </div>
+  <div class="layout" id="native">
     <article class="sheet panel">
       <div class="tools">
         <div class="tabs" role="group" aria-label="譜面の表示">
@@ -113,6 +146,24 @@
   <div id="guideBody" hidden>
     <div class="guideTools"><span id="guideNote"></span><input id="guideQuery" aria-label="コードの押さえ方を検索" placeholder="コード名を入力" type="search" autocomplete="off" maxlength="100"></div>
     <div id="strip"></div>
+  </div>
+</dialog>
+<dialog id="picker" aria-labelledby="pickerTitle">
+  <div class="dialogHead"><h2 id="pickerTitle" data-i="guitar">新規作成</h2>
+    <button data-close class="icon" data-i="close" aria-label="閉じる"></button>
+  </div>
+  <div class="pickBody">
+    <label for="pickInput">曲名または歌手名</label>
+    <div class="pickField">
+      <span data-i="search"></span>
+      <input type="search" id="pickInput" placeholder="曲名を入力" maxlength="120" autocomplete="off" enterkeyhint="search" autofocus>
+    </div>
+    <div id="pickResults" class="suggestions" hidden></div>
+    <p class="pickHint" id="pickHint">候補を選ぶとマイ譜面に追加し、配信元のコード譜を開きます。曲名の検索には iTunes を利用します。</p>
+  </div>
+  <div class="pickFoot">
+    <button id="manual" class="plain" data-i="edit">手入力で作る</button>
+    <button id="fromFile" class="plain" data-i="upload">ファイル読込</button>
   </div>
 </dialog>
 <dialog id="editor">

@@ -216,11 +216,11 @@ textarea{font:16px/1.75 ui-monospace,"SF Mono",Menlo,monospace;resize:vertical;m
 .lookupGo{font-weight:650;color:var(--green);padding:0 13px;min-height:32px;border-radius:8px;font-size:13px}
 .lookupGo:hover,#lookup:focus-within .lookupGo{background:var(--soft)}
 #results{position:absolute;left:0;top:calc(100% + 8px);background:#fff;box-shadow:0 12px 36px #0c372624;border:1px solid var(--edge);border-radius:14px;padding:6px;max-height:min(480px,65dvh);width:max(100%,330px);overflow:auto;overscroll-behavior:contain}
-#results .result{border-radius:9px;text-decoration:none;color:var(--ink);display:flex;width:100%;gap:12px;align-items:center;justify-content:flex-start;text-align:left;font-size:14px;padding:10px 13px;font-weight:600;line-height:1.4;white-space:normal}
+.suggestions .result{border-radius:9px;text-decoration:none;color:var(--ink);display:flex;width:100%;gap:12px;align-items:center;justify-content:flex-start;text-align:left;font-size:14px;padding:10px 13px;font-weight:600;line-height:1.4;white-space:normal}
 .result .ico{color:var(--green);width:18px}
 .resultText{overflow-wrap:anywhere}
 .resultText small{display:block;margin-top:3px;color:var(--muted);font-weight:400;font-size:12px}
-#results .result:hover,#results .result:focus-visible,#results .result:first-child{background:var(--soft);color:var(--dark)}
+.suggestions .result:hover,.suggestions .result:focus-visible,.suggestions .result[aria-selected=true]{background:var(--soft);color:var(--dark)}
 .resultHeader{font-size:12px;line-height:1.5;color:var(--muted);padding:9px 12px}
 .resultHeader:not(:first-child){border-top:1px solid var(--edge);margin-top:4px}
 #viewer{width:min(1140px,96vw);height:94dvh;max-height:94dvh;overflow:hidden}
@@ -266,3 +266,82 @@ textarea{font:16px/1.75 ui-monospace,"SF Mono",Menlo,monospace;resize:vertical;m
 .shapeKey svg{height:65px;width:59px;color:var(--ink);overflow:visible}
 @media(max-height:630px){#guideBody{max-height:26dvh;overflow-y:auto}}
 @media(max-width:450px){#guideBody{padding:6px 10px}.shapeKey{min-width:55px}.shapeKey svg{width:50px;height:56px}.guideTabs button{padding:0 7px}#viewer .onlineFoot button{font-size:12px}}
+
+/* Song creation and suggestions */
+#picker{width:min(520px,94vw);height:min(608px,89dvh);overflow:hidden}
+#picker[open]{display:flex;flex-direction:column}
+.pickBody{padding:18px 24px 14px;flex:1;min-height:0;display:flex;flex-direction:column}
+.pickBody label{font-size:14px;font-weight:650;margin-bottom:8px}
+.pickField,.pickFoot,.trackIcon,.linkTools,.otherSources,#linked a,#addForm,.quickFoot{display:flex;align-items:center}
+.pickField{gap:10px;border:1px solid #cfdad3;padding:0 13px;border-radius:11px;color:var(--muted);min-height:48px}
+.pickField:focus-within{border-color:var(--green);box-shadow:0 0 0 3px #08765518;color:var(--green)}
+#pickInput{color:var(--ink);border:none;outline:none;min-width:0;flex:1;background:transparent;font-size:16px;padding:8px 0}
+#pickResults{margin-top:8px;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+#pickResults .resultHeader{padding-left:8px}
+#pickResults .songResult{padding:11px 8px;font-size:16px}
+.trackIcon{border-radius:11px;background:#edf6f0;width:36px;height:36px;justify-content:center;flex:none}
+.resultText{flex:1;min-width:0}
+#pickResults small{font-size:13px}
+.rowAction{font-size:12px;color:var(--green);font-weight:650;white-space:nowrap;padding:5px 8px;border:1px solid #cce4d7;border-radius:8px}
+.songResult:is(:hover,[aria-selected=true]) :is(.trackIcon,.rowAction){background:white}
+#results .directSearch{border-top:1px solid var(--edge);border-radius:0;color:var(--green);overflow-wrap:anywhere;font-size:13px}
+.pickHint{margin-top:auto;padding-top:14px;line-height:1.6;font-size:12px;color:var(--muted)}
+.pickFoot{border-top:1px solid var(--edge);padding:9px 16px;justify-content:space-evenly}
+.pickFoot button{min-height:44px;flex:1;font-size:13px}
+.pickFoot button+button{border-left:1px solid var(--edge);border-radius:0}
+.pickFoot .ico{color:var(--green)}
+
+/* Reference page and local arrangement */
+.linkArticle,.personal{width:100%;min-width:0;overflow:hidden}
+.linkTools,.otherSources{padding:12px 16px;gap:8px}
+.linkTools{border-bottom:1px solid var(--edge)}
+.linkTools button{font-size:13px;padding:0 12px;color:var(--muted)}
+.linkTools button[aria-pressed=true]{background:var(--soft);color:var(--green)}
+#linked a{font-size:13px;text-decoration:none;color:var(--green);gap:5px;font-weight:600}
+#linked a:hover{text-decoration:underline}
+#linked a .ico{width:15px;height:15px}
+#songSource{display:block;width:100%;height:clamp(440px,66dvh,920px);border:0}
+.otherSources{color:var(--muted);font-size:12px;gap:17px;flex-wrap:wrap;border-top:1px solid var(--edge)}
+.personal{padding:20px}
+#arranged{display:flex;overflow:auto;scrollbar-width:thin;padding:8px 0;gap:4px;margin-top:8px}
+.pickChords{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:16px 0 12px}
+.pickChords button{color:var(--dark);background:var(--soft);font-size:16px;min-height:42px}
+.pickChords button:is(:hover,:active){color:white;background:var(--green)}
+#addForm{gap:6px;margin-bottom:12px}
+#chords{width:0;flex:1;font-size:16px;border:1px solid #d7ded9;border-radius:9px;padding:8px 10px}
+#chords::placeholder{font-size:13px}
+#addForm button{padding:0 13px}
+#chordMsg{color:#99411c;font-size:13px}
+.quickFoot{gap:8px;margin-top:16px;justify-content:space-between}
+.quickFoot button{font-size:13px}
+.quickFoot .outline{padding:0 12px}
+@media(max-width:860px){
+ .personal{padding:16px}
+ .pickChords{grid-template-columns:repeat(6,1fr)}
+ #songSource{height:56dvh;min-height:300px}
+}
+@media(max-width:600px){
+ .pickBody{padding:12px 15px}
+ .pickFoot{padding:5px}
+ .pickHint{padding-top:8px}
+ .linkTools,.otherSources{padding:8px;gap:4px}
+ .otherSources{justify-content:space-around}
+ .linkTools button{padding:0 8px}
+ #linked a,.linkTools button,.otherSources{font-size:12px}
+ .actions:has(#sourceSwitch:not([hidden])) button{padding:0 6px;gap:4px;font-size:13px}
+ .pickChords{gap:5px}
+}
+@media(max-width:410px){
+ .actions:has(#sourceSwitch:not([hidden])) button .ico{display:none}
+ .pickChords{grid-template-columns:repeat(4,1fr)}
+ .suggestions .songResult{gap:8px}
+}
+@media(max-height:530px){
+ #picker{height:94dvh;max-height:94dvh}
+ #picker .dialogHead{padding:4px 15px}
+ .pickBody{padding:8px 15px}
+ .pickBody label{position:absolute;clip-path:inset(50%)}
+ .pickFoot{padding:1px}
+ .pickHint{font-size:11px;padding-top:4px}
+}
+@media print{#linked{display:none}}

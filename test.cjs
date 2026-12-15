@@ -50,3 +50,22 @@ for(let w=200;w<1440;w+=11){
  }
 }
 console.log('Continuous lyrics, language spacing, wrapping and collision checks passed');
+
+const catalog=require('./catalog.js');
+const stored={title:'虹',artist:'ゆず',id:'mine',text:'[C]test'};
+const duplicates=catalog.tracks([{trackName:'虹',artistName:'ゆず'}, {trackName:'虹',artistName:'菅田将暉'}, {trackName:' 虹 ',artistName:'ゆず'}]);
+const picks=catalog.rank('虹',[stored],duplicates);
+assert.equal(picks[0].song,stored);
+assert.equal(picks[0].source,'saved');
+assert.equal(picks.filter(d=>d.song.artist==='ゆず'&&d.song.title==='虹').length,1);
+assert.ok(picks.some(d=>d.song.artist==='菅田将暉'&&d.song.title==='虹'&&d.source==='net'));
+assert.ok(catalog.rank('糸',[]).filter(d=>d.song.title==='糸').length>=2);
+assert.equal(catalog.rank('ユズ　虹',[stored])[0].song,stored);
+assert.equal(catalog.rank('虹 福山',[])[0].song.artist,'福山雅治');
+assert.equal(catalog.rank('ちぇりー',[])[0].song.title,'チェリー');
+assert.equal(catalog.rank('ＬＥＴ　ＩＴ　ＢＥ',[])[0].song.artist,'The Beatles');
+assert.deepEqual(catalog.tracks([{trackName:'',artistName:'X'},null,{}, {trackName:'Y',artistName:0}]),[]);
+assert.deepEqual(catalog.rank('',[]),[]);
+assert.equal(catalog.rank('',[stored])[0].song,stored);
+assert.equal(catalog.rank('トリオ',[],[{title:'新曲',artist:'トリオ'}])[0].song.title,'新曲');
+console.log('Song suggestions, artist disambiguation, kana, saved sheets and metadata checks passed');
