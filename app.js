@@ -399,7 +399,8 @@ function resetSuggestion(){
 }
 function editor(edit){
   stop();$('shelf').close();editing=edit;imported=null;resetSuggestion();
-  $('formTitle').textContent=edit?'譜面を編集':'新規作成';
+  titleList.close();
+  $('formTitle').textContent=edit?'譜面を編集':'手入力で作る';
   $('songName').value=edit?song.title:'';
   $('songArtist').value=edit?song.artist:'';
   words.value=edit?song.text:'';words.setCustomValidity('');
@@ -625,7 +626,8 @@ function lookupTracks(term,signal){
       frame.remove();
       if(!rows){reject(Error('unavailable'));return}
       if(cache.size>=60)cache.delete(cache.keys().next().value);
-      cache.set(key,rows);resolve(rows);
+      if(rows.length)cache.set(key,rows);
+      resolve(rows);
     }
     function message(e){
       if(e.source!==frame.contentWindow||e.origin!=='null')return;
@@ -651,16 +653,27 @@ function chooseTrack(item){
   openSong(fresh);
   if($('saved').textContent!=='未保存')toast('「'+fresh.title+'」をマイ譜面に追加しました');
 }
-function songMenu(input,box,header){
-  let timer,controller,selection=-1,items=[],composing=false;
+function songMenu(input,box,mode){
+  const header=mode==='header',manual=mode==='manual';
+  let timer,controller,selection=-1,items=[];
+  function pick(item){
+    if(!manual){chooseTrack(item);return}
+    // The manual form may already contain lyrics, so only fill metadata.
+    $('songName').value=item.song.title;
+    $('songArtist').value=item.song.artist;
+    close();words.focus();
+  }
   input.setAttribute('role','combobox');
   input.setAttribute('aria-expanded','false');
   input.setAttribute('aria-autocomplete','list');
   input.setAttribute('aria-controls',box.id);
   box.setAttribute('role','listbox');
   box.setAttribute('aria-label','曲名と歌手の候補');
+  function cancelSearch(){
+    clearTimeout(timer);controller?.abort();controller=null;
+  }
   function close(){
-    clearTimeout(timer);controller?.abort();
+    cancelSearch();watcher.sync();
     box.hidden=true;input.setAttribute('aria-expanded','false');
     input.removeAttribute('aria-activedescendant');
     selection=-1;items=[];
@@ -675,7 +688,7 @@ function songMenu(input,box,header){
     if(scroll)current.scrollIntoView({block:'nearest'});
   }
   function paint(term,remote,state){
-    const before=items[selection];
+    const before=items[selection],offset=box.scrollTop;
     items=Catalog.rank(term,db.songs,remote).slice(0,term?20:5);
     selection=-1;input.removeAttribute('aria-activedescendant');
     const fragment=document.createDocumentFragment();
@@ -687,15 +700,16 @@ function songMenu(input,box,header){
       entry.setAttribute('role','option');entry.setAttribute('aria-selected','false');
       const info=el('span','resultText',s.title);
       const singer=el('small','',s.artist||'アーティスト未設定');
-      if(!stored&&Catalog.exercise(s))singer.append(el('span','drillTag','練習譜あり'));
+      if(!manual&&!stored&&Catalog.exercise(s))singer.append(el('span','drillTag','練習譜あり'));
       info.append(singer);
       const note=el('span','trackIcon');
       note.innerHTML=icon(stored?'library':'note');
-      entry.append(note,info,el('span','rowAction',stored?'開く':'＋ 作成'));
+      entry.append(note,info,el('span','rowAction',manual?'入力':stored?'開く':'＋ 作成'));
       entry.onmousedown=e=>e.preventDefault();
-      entry.onclick=()=>chooseTrack(item);
+      entry.onclick=()=>pick(item);
       fragment.append(entry);
     });
+    if(manual&&!items.length){close();return}
     let hint='';
     if(state==='loading')hint='曲を検索中…';
     else if(state==='error')hint='ネット検索に接続できません。保存曲と内蔵の候補から選べます。';
@@ -704,6 +718,11 @@ function songMenu(input,box,header){
     if(hint){
       const msg=el('p','resultHeader',hint);msg.setAttribute('role','status');fragment.append(msg);
     }
+    if(!header&&!manual&&term&&!items.length&&state!=='loading'){
+      const use=el('button','result manualTitle','「'+term+'」を曲名にして手入力');
+      use.type='button';use.onclick=()=>$('manual').click();
+      fragment.append(use);
+    }
     if(header&&term){
       const row=el('button','result directSearch','「'+term+'」をChordWikiで検索');
       row.type='button';row.onclick=()=>{close();openWeb(term,'results')};
@@ -711,58 +730,83 @@ function songMenu(input,box,header){
     }
     box.replaceChildren(fragment);
     box.hidden=false;input.setAttribute('aria-expanded','true');
+    box.scrollTop=state==='loading'||!state?0:offset;
     if(before){
       const i=items.findIndex(x=>Catalog.key(x.song)===Catalog.key(before.song));
       if(i>=0)highlight(i,false);
     }
   }
-  function update(){
-    close();
+  // A delayed remote response must never hide the matches for a later word.
+  function update(ime=false,immediate=false){
     const term=input.value.trim();
-    box.scrollTop=0;
+    cancelSearch();
+    selection=-1;box.scrollTop=0;
+    if(manual&&(!term||editing)){close();return}
     if(!term){paint('',[],'');return}
-    const memo=cache.get(Catalog.normalize(term));
-    if(memo){paint(term,memo,'done');return}
+    const key=Catalog.normalize(term);
+    const memo=cache.get(key);
+    if(manual||memo?.length){paint(term,memo||[],'done');return}
     paint(term,[],'loading');
     controller=new AbortController();
     const signal=controller.signal;
+    const active=()=>!signal.aborted&&term===input.value.trim()&&!box.hidden;
     timer=setTimeout(async()=>{
       try{
         const rows=await lookupTracks(term,signal);
-        if(!signal.aborted)paint(term,rows,'done');
-      }catch(err){if(!signal.aborted)paint(term,[],err.message==='limit'?'limit':'error')}
-    },420);
+        if(active())paint(term,rows,'done');
+      }catch(err){
+        if(active())paint(term,[],err.message==='limit'?'limit':'error');
+      }
+    },immediate?0:ime?700:390);
   }
-  input.oncompositionstart=()=>{composing=true;close()};
-  input.oncompositionend=()=>{composing=false;update()};
-  input.oninput=e=>{if(!composing&&!e.isComposing)update()};
-  input.onfocus=()=>{if(box.hidden)update()};
-  input.onclick=()=>{if(box.hidden&&!composing)update()};
+  const watcher=Catalog.watchInput(input,ime=>{
+    if(manual&&!$('editor').open||!manual&&!header&&!$('picker').open)return;
+    update(ime);
+  });
+  function open(){
+    watcher.sync();update();
+  }
+  function search(){
+    watcher.sync();
+    if(!input.value.trim())input.focus();
+    update(false,true);
+    box.scrollTop=0;
+  }
+  input.onfocus=()=>{if(box.hidden&&!manual)open()};
+  input.onclick=()=>{if(box.hidden)open()};
   input.onkeydown=e=>{
-    if(composing||e.isComposing||e.keyCode===229)return;
+    if(watcher.busy(e))return;
     if(e.key==='Escape'&&!box.hidden){e.preventDefault();e.stopPropagation();close();return}
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
-      if(box.hidden)update();
+      if(box.hidden)open();
       highlight(e.key==='ArrowDown'?selection+1:selection<0?items.length-1:selection-1,true);
     }else if(e.key==='Enter'){
+      if(manual&&box.hidden)return;
       e.preventDefault();
-      if(items[selection])chooseTrack(items[selection]);
-      else if(!header&&input.value.trim()&&items.length===1)chooseTrack(items[0]);
+      if(items[selection])pick(items[selection]);
       else if(header&&input.value.trim()){close();openWeb(input.value)}
-      else if(items.length)highlight(0,true);
-      else if(box.hidden)update();
+      else if(manual)close();
+      else search();
     }
   };
-  return {close,update};
+  return {close,update:open,search};
 }
-const headerList=songMenu(query,results,true);
-const pickerList=songMenu($('pickInput'),$('pickResults'),false);
+const headerList=songMenu(query,results,'header');
+const pickerList=songMenu($('pickInput'),$('pickResults'),'picker');
+const titleList=songMenu($('songName'),$('titleResults'),'manual');
+$('findTracks').onclick=pickerList.search;
+$('editor').onclose=titleList.close;
+for(const event of ['focusin','pointerdown']){
+  $('editor').addEventListener(event,e=>{
+    if(e.target!==$('songName')&&!$('titleResults').contains(e.target))titleList.close();
+  });
+}
 function hideResults(){headerList.close()}
 $('lookup').onsubmit=e=>{e.preventDefault();openWeb(query.value)};
 document.addEventListener('pointerdown',e=>{if(!$('searchWrap').contains(e.target))headerList.close()});
 document.addEventListener('focusin',e=>{if(!$('searchWrap').contains(e.target))headerList.close()});
-$('picker').onclose=pickerList.close;
+$('picker').onclose=()=>{if(!$('picker').open)pickerList.close()};
 function sizePicker(){
   if(!$('picker').open||!window.visualViewport)return;
   const view=window.visualViewport;
@@ -773,12 +817,13 @@ function sizePicker(){
 }
 window.visualViewport?.addEventListener('resize',sizePicker);
 window.visualViewport?.addEventListener('scroll',sizePicker);
-function startTrack(){
+function startTrack(value=query.value.trim()){
   stop();$('shelf').close();headerList.close();
-  $('pickInput').value=query.value.trim();
+  $('pickInput').value=value;
   $('picker').showModal();sizePicker();$('pickInput').focus();$('pickInput').select();
+  pickerList.update();
 }
-$('create').onclick=$('newSong').onclick=startTrack;
+$('create').onclick=$('newSong').onclick=()=>startTrack();
 $('manual').onclick=()=>{
   const title=$('pickInput').value.trim();
   $('picker').close();editor(false);$('songName').value=title;
@@ -908,3 +953,10 @@ function present(){
   chooseView(song.web&&!song.text);
 }
 present();save();
+// Open the same picker from a fresh mobile link without creating any song.
+const launch=new URLSearchParams(location.search);
+if(launch.get('new')==='1'){
+  const term=(launch.get('q')||'').slice(0,120);
+  history.replaceState(null,'',location.pathname);
+  startTrack(term);
+}

@@ -73,7 +73,7 @@ console.log('Song suggestions, artist disambiguation, kana, saved sheets and met
 assert.equal(catalog.exercise({title:'夏色',artist:'ユズ'}).capo,3);
 assert.equal(catalog.exercise({title:'夏色',artist:'別の歌手'}),undefined);
 let exercises=0;
-for(const a of ['ゆず','あいみょん','スピッツ','Ed Sheeran','Oasis','The Beatles']){
+for(const a of ['ゆず','あいみょん','スピッツ','優里','Ed Sheeran','Oasis','The Beatles']){
   for(const entry of catalog.rank(a,[])){
     const drill=catalog.exercise(entry.song);
     if(!drill)continue;
@@ -85,9 +85,51 @@ for(const a of ['ゆず','あいみょん','スピッツ','Ed Sheeran','Oasis','
     }
   }
 }
-assert.equal(exercises,9);
+assert.equal(exercises,10);
 console.log('Artist-specific exercises and capo positions passed');
 
 const choices=catalog.rank('夏色',[],[{title:'夏色',artist:'別の歌手'}]);
 assert.equal(choices.find(x=>x.song.artist==='ゆず').byArtist,false);
 assert.equal(choices.find(x=>x.song.artist==='別の歌手').byArtist,true);
+
+const dry={title:'ドライフラワー',artist:'優里'};
+const covers=[{title:dry.title,artist:'A Cover'},dry,{title:dry.title,artist:'オルゴール'}];
+for(const word of ['ど','どらい','ドライ','ﾄﾞﾗｲﾌﾗﾜｰ','ドライフラワー','dry flower','どらいふらわー ゆうり','優里　ドライ']){
+  for(const net of [[],covers]){
+    const top=catalog.rank(word,[],net)[0];
+    assert.deepEqual(top.song,dry,word);
+    assert.equal(top.byArtist,false);
+    assert.equal(catalog.rank(word,[dry],net)[0].source,'saved');
+  }
+}
+assert.equal(catalog.rank('なついろ',[])[0].song.title,'夏色');
+assert.equal(catalog.rank('えいこう',[])[0].song.title,'栄光の架橋');
+assert.equal(catalog.rank('よねづ れもん',[])[0].song.title,'Lemon');
+const field=new EventTarget(),seen=[];
+field.value='';
+const watcher=catalog.watchInput(field,ime=>{
+  seen.push([field.value,ime,catalog.rank(field.value,[])[0]?.song.title]);
+});
+function typeEvent(type,value,ime){
+  field.value=value;
+  field.dispatchEvent(Object.assign(new Event(type),{isComposing:ime}));
+}
+typeEvent('compositionstart','',true);
+typeEvent('input','どらい',true);
+assert.deepEqual(seen.at(-1),['どらい',true,dry.title]);
+assert.ok(watcher.busy({key:'Enter'}));
+typeEvent('input',dry.title,true);
+typeEvent('compositionend',dry.title,false);
+assert.equal(seen.length,2);
+assert.deepEqual(seen.at(-1),[dry.title,true,dry.title]);
+assert.ok(!watcher.busy({key:'Enter'}));
+typeEvent('search','',false);
+typeEvent('input','ドライ',false);
+typeEvent('keyup','ドライ',false);
+assert.equal(seen.length,4);
+assert.deepEqual(seen.at(-1),['ドライ',false,dry.title]);
+typeEvent('compositionstart','ドライ',true);
+typeEvent('blur','ドライ',false);
+typeEvent('input','夏色',false);
+assert.deepEqual(seen.at(-1),['夏色',false,'夏色']);
+console.log('IME pre-edit, converted text, partial and half-width titles, saved and live results passed');

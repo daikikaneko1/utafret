@@ -376,3 +376,30 @@ textarea{font:16px/1.75 ui-monospace,"SF Mono",Menlo,monospace;resize:vertical;m
  .railNote{min-height:24px;font-size:11px}
  .railNote button{font-size:12px;min-height:32px}
 }
+
+/* Keep the suggestions visible as the Japanese keyboard opens. */
+#picker .pickField{padding-right:5px;gap:8px;flex-shrink:0}
+#findTracks{font-size:14px;min-height:36px;border-radius:8px;padding:0 16px}
+#pickResults,#titleResults{border:1px solid #ceded5;border-radius:11px;background:white;box-shadow:0 4px 12px #0b3e2810;overscroll-behavior:contain}
+#pickResults{padding:4px;min-height:60px}
+#pickResults .songResult{padding:10px 9px}
+.suggestions .songResult+.songResult{border-top:1px solid #eef2ef}
+.suggestions .manualTitle{color:var(--green);overflow-wrap:anywhere}
+#titleResults{max-height:min(228px,36dvh);overflow:auto;margin-top:7px;padding:4px}
+#pickResults .resultHeader,#titleResults .resultHeader{padding:6px 9px}
+#pickResults .resultHeader:first-child:not([role]){background:#f5f8f6;border-radius:7px}
+#pickResults [role=status]:first-child{font-size:14px;line-height:36px}
+#picker.keyboard #pickResults{flex:1;min-height:78px}
+#picker.keyboard .pickFoot{padding:0 4px}
+@media(max-height:360px){
+ #picker .pickHint{display:none}
+ #picker .pickFoot button{min-height:34px}
+ #picker .dialogHead{padding-block:0}
+}
+@media(max-width:400px){
+ #picker .pickField{padding-left:10px;gap:6px}
+ #findTracks{padding:0 12px}
+ #pickResults .songResult{gap:8px;font-size:15px;padding-inline:6px}
+ #pickResults .trackIcon{width:30px;height:34px}
+ #pickResults .rowAction{padding:5px 6px}
+}

@@ -8,10 +8,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src 'self' https://ja.chordwiki.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>UtaFret｜弾き語りコード譜</title>
 <link rel="icon" href="pick.svg">
-<link rel="stylesheet" href="app.css?v=6">
-<script defer src="music.js?v=6"></script>
-<script defer src="catalog.js?v=6"></script>
-<script defer src="app.js?v=6"></script>
+<link rel="stylesheet" href="app.css?v=7">
+<script defer src="music.js?v=7"></script>
+<script defer src="catalog.js?v=7"></script>
+<script defer src="app.js?v=7"></script>
 </head>
 <body>
 <header><div class="wrap nav">
@@ -170,7 +170,8 @@
     <label for="pickInput">曲名または歌手名</label>
     <div class="pickField">
       <span data-i="search"></span>
-      <input type="search" id="pickInput" aria-describedby="pickHint" placeholder="曲名を入力" maxlength="120" autocomplete="off" enterkeyhint="search" autofocus>
+      <input type="search" id="pickInput" aria-describedby="pickHint" placeholder="例　夏色、ゆず" maxlength="120" autocomplete="off" enterkeyhint="search" autofocus>
+      <button type="button" id="findTracks" class="primary">検索</button>
     </div>
     <div id="pickResults" class="suggestions" hidden></div>
     <p class="pickHint" id="pickHint">選ぶとマイ譜面に追加します。曲名は iTunes で検索します。配信元に譜面がない曲もあります。</p>
@@ -180,12 +181,13 @@
     <button id="fromFile" class="plain" data-i="upload">ファイル読込</button>
   </div>
 </dialog>
-<dialog id="editor">
+<dialog id="editor" aria-labelledby="formTitle">
   <form id="songForm">
     <div class="dialogHead"><h2 id="formTitle">新規作成</h2><button type="button" class="icon" data-close data-i="close" aria-label="閉じる"></button></div>
     <div class="dialogBody">
-      <div class="fields"><label>曲名<input id="songName" type="text" maxlength="120" placeholder="無題の曲"></label>
+      <div class="fields"><label>曲名<input id="songName" autocomplete="off" type="text" maxlength="120" placeholder="無題の曲"></label>
       <label>アーティスト<input id="songArtist" type="text" maxlength="120" placeholder="任意"></label></div>
+      <div class="suggestions" id="titleResults" hidden></div>
       <div class="editorTools"><label for="words">歌詞とコード</label><button id="import" type="button" class="plain" data-i="upload">ファイル読込</button></div>
       <input type="file" id="file" accept=".cho,.chordpro,.txt,.chopro,text/plain" hidden>
       <textarea id="words" maxlength="30000" required spellcheck="false" placeholder="# Aメロ&#10;[C]坂道を[G/B]下れば[Am7]潮風が[Em7]吹いた&#10;&#10;歌詞だけでも始められます"></textarea>
